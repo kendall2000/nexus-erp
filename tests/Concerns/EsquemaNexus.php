@@ -3,6 +3,7 @@
 namespace Tests\Concerns;
 
 use App\Models\Core\Usuario;
+use App\Support\Licencia;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -1080,6 +1081,25 @@ trait EsquemaNexus
         foreach (['login', 'general'] as $tipo) {
             DB::table('ConfiguracionSistema')->insert(['tipo' => $tipo, 'nombreSistema' => 'Nexus ERP', 'maxIntentosSesion' => 5, 'sesionExpiraMin' => 120]);
         }
+        // Licencia de la instalación (App\Support\Licencia); sin fila, sin restricciones.
+        Schema::create('licencia', function (Blueprint $t) {
+            $t->unsignedTinyInteger('id_licencia')->primary();
+            $t->date('vence_el')->nullable();
+            $t->string('modo', 20)->default('NORMAL');
+            $t->unsignedSmallInteger('dias_aviso')->default(7);
+            $t->unsignedSmallInteger('dias_gracia')->default(7);
+            $t->unsignedSmallInteger('dias_restringido')->default(8);
+            $t->boolean('bloquear_facturacion')->default(false);
+            $t->string('contacto')->nullable();
+            $t->string('enlace_pago', 500)->nullable();
+            $t->string('origen', 10)->default('COMANDO');
+            $t->dateTime('emitido_en')->nullable();
+            $t->dateTime('consultado_en')->nullable();
+            $t->dateTime('intentado_en')->nullable();
+            $t->string('ultimo_error')->nullable();
+            $t->dateTime('updated_at')->nullable();
+        });
+        Licencia::olvidar();
         // Sucursal o agencia de los documentos (y el establecimiento de la serie).
         foreach (['factura', 'orden_compra', 'ticket', 'serie_facturacion'] as $tabla) {
             Schema::table($tabla, fn (Blueprint $t) => $t->unsignedInteger('id_sucursal')->nullable());

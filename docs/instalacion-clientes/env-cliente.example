@@ -68,6 +68,13 @@ CSP_MODO=reportar
 # IP o red del proxy que publica el subdominio (para ver la IP real de los usuarios).
 TRUSTED_PROXIES=<ip-del-proxy>
 
+# ── Licencia (solo clientes en renta; ver licencia.md) ──────────────────────────
+# Si falta cualquiera de las cuatro, la instalación no consulta al panel.
+NEXUS_LICENCIA_URL=https://solutionsgt.com
+NEXUS_LICENCIA_ID=acme
+NEXUS_LICENCIA_TOKEN=<token-que-da-el-panel>
+NEXUS_LICENCIA_CLAVE_PUBLICA=<clave-publica-del-panel>
+
 # ── Arranque del contenedor ─────────────────────────────────────────────────────
 # true: cada arranque aplica las migraciones nuevas de ESTA BD (así se actualiza cada cliente).
 RUN_MIGRATIONS=true

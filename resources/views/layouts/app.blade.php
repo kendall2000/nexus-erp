@@ -361,6 +361,7 @@
     </script>
 
     <div class="content">
+        @include('partials.aviso-licencia')
         @include('partials.alertas')
         @yield('contenido')
         <div class="toast-container position-fixed bottom-0 end-0 p-3" id="nexus-toast-container" style="z-index: 1095;"></div>

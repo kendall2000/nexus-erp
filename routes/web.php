@@ -3,6 +3,7 @@
 use App\Http\Controllers\ConsolidadoController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EmpresaActivaController;
+use App\Http\Controllers\LicenciaController;
 use App\Http\Controllers\ReporteCspController;
 use App\Http\Controllers\ReporteSucursalesController;
 use App\Http\Middleware\ContrasenaVencida;
@@ -20,6 +21,11 @@ Route::redirect('/', '/sistema/dashboard');
 Route::post('/csp-reporte', [ReporteCspController::class, 'guardar'])
     ->withoutMiddleware([UsuarioActivo::class, EmpresaActiva::class, ContrasenaVencida::class, RequiereDosFactores::class])
     ->middleware('throttle:60,1')->name('csp.reporte');
+
+// Aviso del panel de Solutions GT para que la instalación consulte su licencia ya (ver LicenciaController).
+Route::post('/licencia/sincronizar', [LicenciaController::class, 'sincronizar'])
+    ->withoutMiddleware([UsuarioActivo::class, EmpresaActiva::class, ContrasenaVencida::class, RequiereDosFactores::class])
+    ->middleware('throttle:10,1')->name('licencia.sincronizar');
 
 Route::middleware('auth')->group(function () {
 

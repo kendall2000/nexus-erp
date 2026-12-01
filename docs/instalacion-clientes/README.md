@@ -13,6 +13,7 @@ Archivos de esta carpeta:
 | `README.md` | Esta guía |
 | `env-cliente.example` | Plantilla del `.env` de cada cliente |
 | `docker-compose.cliente.yml` | Contenedor de un cliente (es igual para todos) |
+| `licencia.md` | Vencimiento y etapas de mora de los clientes en renta, y el protocolo con el panel |
 
 ---
 
@@ -99,6 +100,7 @@ Llenar el `.env` (todo lo que está entre `<…>`):
 - `DB_*` con la base y el usuario del paso 2
 - `CONTABO_CARPETA=clientes/acme`: **obligatoria**. Sin ella el sistema no sube archivos, para que los de un cliente nunca queden junto a los de otro.
 - `MAIL_*` y `TRUSTED_PROXIES`
+- Solo si es **renta**: `NEXUS_LICENCIA_*` (ver `licencia.md`). Si es venta, dejarlas fuera.
 
 ## 4. Levantar el contenedor
 
@@ -129,6 +131,12 @@ docker compose exec app php artisan nexus:instalar \
 
 Opciones: `--iva=12` (tasa de IVA), `--sin-catalogos` (empresa vacía, sin plantilla).
 
+Si es **renta** y todavía no hay panel, poner el primer vencimiento a mano:
+
+```bash
+docker compose exec app php artisan nexus:licencia --hasta=2026-12-31 --contacto="Pagos: 5555-5555"
+```
+
 ## 6. Publicar el subdominio
 
 En el proxy (Nginx/Caddy/Traefik), con HTTPS:
@@ -148,6 +156,7 @@ Si el proxy es un contenedor de `red-external-network`, puede apuntar directo a 
 - [ ] El logo quedó en `clientes/acme/…` dentro del bucket, no en la raíz
 - [ ] Nómina tiene conceptos, el CRM tiene etapas y Tickets tiene SLA (catálogos cargados)
 - [ ] Un correo de prueba (recuperar contraseña) llega
+- [ ] Renta: `php artisan nexus:licencia` muestra el vencimiento correcto (o `--sincronizar` responde sin error)
 - [ ] El cliente está anotado en la tabla del final
 
 ## 8. Actualizar a todos los clientes

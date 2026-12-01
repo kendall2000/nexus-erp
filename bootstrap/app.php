@@ -3,6 +3,7 @@
 use App\Http\Middleware\ContrasenaVencida;
 use App\Http\Middleware\EmpresaActiva;
 use App\Http\Middleware\EncabezadosSeguridad;
+use App\Http\Middleware\LicenciaVigente;
 use App\Http\Middleware\LimitarRecuperacion;
 use App\Http\Middleware\PreventBackHistory;
 use App\Http\Middleware\RequiereDosFactores;
@@ -35,10 +36,12 @@ return Application::configure(basePath: dirname(__DIR__))
             EmpresaActiva::class, // antes de los permisos de cada ruta: estos dependen de la empresa
             ContrasenaVencida::class,
             RequiereDosFactores::class,
+            LicenciaVigente::class, // etapas de mora de la licencia (clientes en renta)
         ]);
 
-        // El navegador manda los avisos de la CSP sin token CSRF (ver ReporteCspController).
-        $middleware->validateCsrfTokens(except: ['csp-reporte']);
+        // El navegador manda los avisos de la CSP sin token CSRF (ver ReporteCspController), y el panel
+        // de Solutions GT su aviso de licencia (no trae datos: ver LicenciaController).
+        $middleware->validateCsrfTokens(except: ['csp-reporte', 'licencia/sincronizar']);
 
         $middleware->alias(['admin' => SoloAdministrador::class, 'permiso' => TienePermiso::class]);
     })
