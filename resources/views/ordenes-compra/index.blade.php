@@ -61,7 +61,7 @@
                     <div class="col-auto scrollbar overflow-hidden-y flex-grow-1">
                         <div class="btn-group position-static" role="group">
                             <div class="btn-group position-static text-nowrap">
-                                <select class="form-select btn-phoenix-secondary flex-shrink-0" name="proveedor" onchange="this.form.submit()">
+                                <select data-choices="data-choices" data-options='{"removeItemButton":true,"placeholder":true}' class="form-select btn-phoenix-secondary flex-shrink-0" name="proveedor" onchange="this.form.submit()">
                                     <option value="">Todos los proveedores</option>
                                     @foreach ($proveedores as $p)
                                         <option value="{{ $p->id_proveedor }}" @selected((int) ($filtros['proveedor'] ?? 0) === $p->id_proveedor)>{{ $p->razon_social }}</option>
@@ -69,13 +69,14 @@
                                 </select>
                             </div>
                             <div class="btn-group position-static text-nowrap">
-                                <select class="form-select btn-phoenix-secondary flex-shrink-0" name="estado" onchange="this.form.submit()">
+                                <select data-choices="data-choices" data-options='{"removeItemButton":true,"placeholder":true}' class="form-select btn-phoenix-secondary flex-shrink-0" name="estado" onchange="this.form.submit()">
                                     <option value="">Todos los estados</option>
                                     @foreach ($estados as $codigo => [$nombre])
                                         <option value="{{ $codigo }}" @selected(($filtros['estado'] ?? '') === $codigo)>{{ $nombre }}</option>
                                     @endforeach
                                 </select>
                             </div>
+                            @include('partials.filtro-sede', ['sedes' => $sedes, 'valor' => $filtros['sucursal'] ?? ''])
                             @if (array_filter($filtros))
                                 <a class="btn btn-phoenix-danger px-3 flex-shrink-0" href="{{ route('ordenes-compra.index') }}" title="Limpiar filtros">
                                     <span class="fas fa-times me-1"></span>Limpiar
@@ -146,6 +147,7 @@
                                     </td>
                                     <td class="align-middle white-space-nowrap ps-4 text-800">
                                         <span class="badge badge-phoenix badge-phoenix-secondary">{{ $oc->bodega?->nombre ?? '—' }}</span>
+                                        @if ($oc->sucursal)<span class="d-block fs--2 text-600 mt-1"><span class="fas fa-store-alt me-1"></span>{{ $oc->sucursal->nombre }}</span>@endif
                                     </td>
                                     <td class="date align-middle white-space-nowrap text-700 ps-4">
                                         {{ $oc->fecha_emision?->format('d/m/Y') }}
@@ -183,9 +185,17 @@
                                                 <a class="dropdown-item" href="{{ route('ordenes-compra.show', $oc->id_oc) }}">
                                                     <span class="fas fa-eye me-2"></span>Ver detalle
                                                 </a>
+                                                @if ($oc->estado === 'BORRADOR' && $yo->puede('ordenes_compra.editar'))
+                                                    <a class="dropdown-item" href="{{ route('ordenes-compra.edit', $oc->id_oc) }}">
+                                                        <span class="fas fa-pen me-2"></span>Editar orden
+                                                    </a>
+                                                @endif
                                                 @if ($yo->puede('ordenes_compra.imprimir'))
-                                                    <a class="dropdown-item" href="{{ route('ordenes-compra.pdf', $oc->id_oc) }}" target="_blank">
-                                                        <span class="fas fa-file-pdf me-2"></span>Imprimir PDF
+                                                    <a class="dropdown-item" href="{{ route('ordenes-compra.imprimir', $oc->id_oc) }}" target="_blank">
+                                                        <span class="fas fa-print me-2"></span>Imprimir
+                                                    </a>
+                                                    <a class="dropdown-item" href="{{ route('ordenes-compra.pdf', $oc->id_oc) }}">
+                                                        <span class="fas fa-file-pdf me-2"></span>Descargar PDF
                                                     </a>
                                                 @endif
                                             </div>

@@ -38,7 +38,7 @@
             <div class="card border border-300 shadow-none h-100">
                 <div class="card-body">
                     <h4 class="mb-2">Bloqueos vigentes</h4>
-                    <p class="text-700 fs--1">Usuario (o correo) + IP que agotaron los {{ $config['intentos'] }} intentos. El bloqueo vence solo a los {{ $config['bloqueo'] }} minutos; puedes quitarlo antes si confirmaste que es la persona.</p>
+                    <p class="text-700 fs--1">Usuario (o correo) + IP que agotaron los {{ $config['intentos'] }} intentos, y cuentas bloqueadas en todas las IPs tras {{ \App\Support\Seguridad::intentosCuenta() }} fallidos desde cualquier lugar. El bloqueo vence solo a los {{ $config['bloqueo'] }} minutos; puedes quitarlo antes si confirmaste que es la persona.</p>
                     <div class="table-responsive">
                         <table class="table table-sm fs--1 mb-0 align-middle">
                             <thead><tr><th>Usuario</th><th>IP</th><th class="text-end">Intentos</th><th>Vence en</th><th></th></tr></thead>
@@ -49,7 +49,7 @@
                                         {{ $b->login }}
                                         @if ($b->id_usuario === null)<span class="badge badge-phoenix badge-phoenix-secondary ms-1" title="Nadie tiene ese usuario o correo">No existe</span>@endif
                                     </td>
-                                    <td>{{ $b->ip }}</td>
+                                    <td>@if ($b->ip === null)<span class="badge badge-phoenix badge-phoenix-danger" title="La cuenta está bloqueada desde cualquier IP">Todas</span>@else{{ $b->ip }}@endif</td>
                                     <td class="text-end">{{ $b->fallidos }}</td>
                                     <td class="text-nowrap">{{ $tiempo($b->segundos) }}</td>
                                     <td class="text-end">
@@ -102,9 +102,11 @@
             <div class="card border border-300 shadow-none h-100">
                 <div class="card-body">
                     <h4 class="mb-3">Reglas de inicio de sesión</h4>
+                    @include('seguridad.solo-general')
                     <form method="POST" action="{{ route('seguridad.guardar') }}">
                         @csrf
                         @method('PUT')
+                        <fieldset @disabled(! $esGeneral)>
                         <div class="mb-3">
                             <label class="form-label" for="max_intentos">Intentos fallidos antes del bloqueo</label>
                             <input class="form-control" id="max_intentos" name="max_intentos" type="number" min="1" max="20" value="{{ old('max_intentos', $config['intentos']) }}" required />
@@ -112,13 +114,14 @@
                         <div class="mb-3">
                             <label class="form-label" for="bloqueo_minutos">Minutos de bloqueo</label>
                             <input class="form-control" id="bloqueo_minutos" name="bloqueo_minutos" type="number" min="1" max="1440" value="{{ old('bloqueo_minutos', $config['bloqueo']) }}" required />
-                            <div class="form-text">El bloqueo es por usuario (o correo) + IP.</div>
+                            <div class="form-text">El bloqueo es por cuenta + IP; con el doble de fallidos desde cualquier IP se bloquea la cuenta.</div>
                         </div>
                         <div class="mb-3">
                             <label class="form-label" for="sesion_expira_min">Cerrar la sesión tras (minutos sin actividad)</label>
                             <input class="form-control" id="sesion_expira_min" name="sesion_expira_min" type="number" min="5" max="1440" value="{{ old('sesion_expira_min', $config['expira']) }}" required />
                         </div>
                         <button class="btn btn-primary" type="submit">Guardar</button>
+                        </fieldset>
                     </form>
                 </div>
             </div>
@@ -157,9 +160,11 @@
         <div class="card-body">
             <h4 class="mb-2">Política de contraseñas</h4>
             <p class="text-700 fs--1">Se aplica al cambiar o recuperar la contraseña y cuando un administrador la pone. Las contraseñas actuales siguen valiendo hasta que se cambien o venzan.</p>
+            @include('seguridad.solo-general')
             <form method="POST" action="{{ route('seguridad.contrasenas') }}">
                 @csrf
                 @method('PUT')
+                <fieldset @disabled(! $esGeneral)>
                 <div class="row g-3 align-items-end">
                     <div class="col-sm-4 col-xl-2">
                         <label class="form-label" for="minimo">Largo mínimo</label>
@@ -185,6 +190,7 @@
                     <div class="col-xl-2"><button class="btn btn-primary w-100" type="submit">Guardar</button></div>
                 </div>
                 <div class="form-text mt-2">0 días = no vence · 0 = se puede repetir. Regla actual: {{ \App\Support\Contrasenas::requisitos() }}</div>
+                </fieldset>
             </form>
         </div>
     </div>
@@ -198,13 +204,13 @@
             <form method="GET" action="{{ route('seguridad.index') }}#historial" class="row g-2 mb-3">
                 <div class="col-md-3"><input class="form-control form-control-sm" name="buscar" value="{{ $filtros['buscar'] ?? '' }}" placeholder="Usuario, correo o IP" maxlength="150" /></div>
                 <div class="col-md-3">
-                    <select class="form-select form-select-sm" name="usuario">
+                    <select data-choices="data-choices" data-options='{"removeItemButton":true,"placeholder":true}' class="form-select form-select-sm" name="usuario">
                         <option value="">Todos los usuarios</option>
                         @foreach ($usuarios as $u)<option value="{{ $u->id_usuario }}" @selected((int) ($filtros['usuario'] ?? 0) === $u->id_usuario)>{{ $u->nombre_completo }} ({{ $u->username }})</option>@endforeach
                     </select>
                 </div>
                 <div class="col-md-2">
-                    <select class="form-select form-select-sm" name="evento">
+                    <select data-choices="data-choices" data-options='{"removeItemButton":true,"placeholder":true}' class="form-select form-select-sm" name="evento">
                         <option value="">Todos los eventos</option>
                         @foreach ($eventos as $clave => $texto)
                             <option value="{{ $clave }}" @selected(($filtros['evento'] ?? '') === $clave)>{{ $texto }}</option>

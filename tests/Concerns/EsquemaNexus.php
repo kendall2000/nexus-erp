@@ -3,6 +3,7 @@
 namespace Tests\Concerns;
 
 use App\Models\Core\Usuario;
+use App\Support\Licencia;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -148,6 +149,9 @@ trait EsquemaNexus
         Schema::create('sucursal', function (Blueprint $t) {
             $t->increments('id_sucursal');
             $t->unsignedInteger('id_empresa');
+            $t->string('tipo')->default('SUCURSAL');
+            $t->unsignedInteger('id_sucursal_padre')->nullable();
+            $t->unsignedSmallInteger('codigo_establecimiento')->nullable();
             $t->unsignedInteger('id_pais')->nullable();
             $t->unsignedInteger('id_division')->nullable();
             $t->unsignedInteger('id_municipio')->nullable();
@@ -185,6 +189,7 @@ trait EsquemaNexus
         Schema::create('empresa', function (Blueprint $t) {
             $t->increments('id_empresa');
             $t->string('nombre_comercial')->nullable();
+            $t->boolean('activo')->default(true);
         });
         DB::table('empresa')->insert(['id_empresa' => 1, 'nombre_comercial' => 'Empresa Demo']);
         foreach (['cliente' => 'id_cliente', 'empleado' => 'id_empleado', 'contrato_servicio' => 'id_contrato', 'ticket' => 'id_ticket'] as $tabla => $llave) {
@@ -698,7 +703,9 @@ trait EsquemaNexus
             $t->string('cargo_snapshot')->nullable();
             $t->decimal('salario_base', 15, 4);
             $t->decimal('dias_trabajados', 5, 2)->default(0);
+            $t->boolean('dias_manual')->default(false);
             $t->decimal('horas_extra', 8, 2)->default(0);
+            $t->boolean('horas_manual')->default(false);
             foreach (['total_ingresos', 'total_deducciones', 'liquido_pagar', 'cuota_igss_emp', 'cuota_igss_pat', 'isr_retenido'] as $c) {
                 $t->decimal($c, 15, 4)->default(0);
             }
@@ -940,11 +947,44 @@ trait EsquemaNexus
             $t->dateTime('fecha_cierre')->nullable();
             $t->timestamps();
         });
+        Schema::create('ejecucion_presupuesto', function (Blueprint $t) {
+            $t->increments('id_ejecucion');
+            $t->unsignedInteger('id_empresa');
+            $t->string('documento');
+            $t->unsignedInteger('id_documento');
+            $t->unsignedInteger('id_presupuesto')->nullable();
+            $t->unsignedTinyInteger('mes')->nullable();
+            $t->decimal('monto', 15, 4)->default(0);
+            $t->dateTime('created_at')->nullable();
+            $t->dateTime('revertido_at')->nullable();
+        });
         Schema::table('empresa', function (Blueprint $t) {
             $t->decimal('tasa_iva', 5, 2)->default(12);
             $t->boolean('iva_incluido_en_precio')->default(false);
             $t->string('nombre_legal')->nullable();
             $t->string('nit')->nullable();
+            $t->unsignedInteger('id_pais')->nullable();
+            $t->string('moneda_base', 3)->default('GTQ');
+            $t->string('email_corporativo')->nullable();
+            $t->string('telefono')->nullable();
+            $t->string('direccion')->nullable();
+            $t->unsignedInteger('id_municipio')->nullable();
+            $t->string('logo_url')->nullable();
+            $t->date('fecha_fundacion')->nullable();
+            $t->string('regimen_fiscal')->nullable();
+            $t->string('sitio_web')->nullable();
+            $t->string('leyenda_factura', 500)->nullable();
+            $t->timestamps();
+        });
+        Schema::create('plantilla_comunicacion', function (Blueprint $t) {
+            $t->increments('id_plantilla');
+            $t->unsignedInteger('id_empresa');
+            $t->string('nombre');
+            $t->string('tipo')->default('EMAIL');
+            $t->string('asunto')->nullable();
+            $t->text('contenido');
+            $t->boolean('activo')->default(true);
+            $t->dateTime('created_at')->nullable();
         });
         Schema::create('recepcion_mercaderia', function (Blueprint $t) {
             $t->increments('id_recepcion');
@@ -979,47 +1019,47 @@ trait EsquemaNexus
             $t->increments('idConfig');
             $t->string('tipo');
             $t->string('nombreSistema')->nullable();
-            foreach (array (
-  0 => 'nombreEmpresa',
-  1 => 'slogan',
-  2 => 'nit',
-  3 => 'telefono',
-  4 => 'correoContacto',
-  5 => 'direccion',
-  6 => 'sitioWeb',
-  7 => 'moneda',
-  8 => 'monedaCodigo',
-  9 => 'zonaHoraria',
-  10 => 'formatoFecha',
-  11 => 'colorPrimario',
-  12 => 'colorSecundario',
-  13 => 'colorAccent',
-  14 => 'loginTitulo',
-  15 => 'loginSubtitulo',
-  16 => 'loginMensajeBienve',
-  17 => 'loginLabelUsuario',
-  18 => 'loginPlaceholderUs',
-  19 => 'loginLabelPassword',
-  20 => 'loginLabelRecordar',
-  21 => 'loginLinkOlvide',
-  22 => 'loginTextBoton',
-  23 => 'footerTexto',
-  24 => 'footerVersion',
-  25 => 'emailAsuntoReset',
-  26 => 'emailAsuntoBienve',
-  27 => 'emailAsuntoCuota',
-  28 => 'emailFirma',
-  29 => 'imgLogo',
-  30 => 'imgLogoOscuro',
-  31 => 'imgFavicon',
-  32 => 'imgFondoLogin',
-  33 => 'imgAvatarDefault',
-  34 => 'imgBannerDashboard',
-  35 => 'imgLogoEmail',
-  36 => 'imgFondoEmail',
-  37 => 'imgLogoReporte',
-  38 => 'imgFondoError404',
-) as $columna) {
+            foreach ([
+                0 => 'nombreEmpresa',
+                1 => 'slogan',
+                2 => 'nit',
+                3 => 'telefono',
+                4 => 'correoContacto',
+                5 => 'direccion',
+                6 => 'sitioWeb',
+                7 => 'moneda',
+                8 => 'monedaCodigo',
+                9 => 'zonaHoraria',
+                10 => 'formatoFecha',
+                11 => 'colorPrimario',
+                12 => 'colorSecundario',
+                13 => 'colorAccent',
+                14 => 'loginTitulo',
+                15 => 'loginSubtitulo',
+                16 => 'loginMensajeBienve',
+                17 => 'loginLabelUsuario',
+                18 => 'loginPlaceholderUs',
+                19 => 'loginLabelPassword',
+                20 => 'loginLabelRecordar',
+                21 => 'loginLinkOlvide',
+                22 => 'loginTextBoton',
+                23 => 'footerTexto',
+                24 => 'footerVersion',
+                25 => 'emailAsuntoReset',
+                26 => 'emailAsuntoBienve',
+                27 => 'emailAsuntoCuota',
+                28 => 'emailFirma',
+                29 => 'imgLogo',
+                30 => 'imgLogoOscuro',
+                31 => 'imgFavicon',
+                32 => 'imgFondoLogin',
+                33 => 'imgAvatarDefault',
+                34 => 'imgBannerDashboard',
+                35 => 'imgLogoEmail',
+                36 => 'imgFondoEmail',
+                37 => 'imgLogoReporte',
+                38 => 'imgFondoError404',
+            ] as $columna) {
                 $t->text($columna)->nullable();
             }
             $t->integer('diasMora')->nullable();
@@ -1041,6 +1081,29 @@ trait EsquemaNexus
         foreach (['login', 'general'] as $tipo) {
             DB::table('ConfiguracionSistema')->insert(['tipo' => $tipo, 'nombreSistema' => 'Nexus ERP', 'maxIntentosSesion' => 5, 'sesionExpiraMin' => 120]);
         }
+        // Licencia de la instalación (App\Support\Licencia); sin fila, sin restricciones.
+        Schema::create('licencia', function (Blueprint $t) {
+            $t->unsignedTinyInteger('id_licencia')->primary();
+            $t->date('vence_el')->nullable();
+            $t->string('modo', 20)->default('NORMAL');
+            $t->unsignedSmallInteger('dias_aviso')->default(7);
+            $t->unsignedSmallInteger('dias_gracia')->default(7);
+            $t->unsignedSmallInteger('dias_restringido')->default(8);
+            $t->boolean('bloquear_facturacion')->default(false);
+            $t->string('contacto')->nullable();
+            $t->string('enlace_pago', 500)->nullable();
+            $t->string('origen', 10)->default('COMANDO');
+            $t->dateTime('emitido_en')->nullable();
+            $t->dateTime('consultado_en')->nullable();
+            $t->dateTime('intentado_en')->nullable();
+            $t->string('ultimo_error')->nullable();
+            $t->dateTime('updated_at')->nullable();
+        });
+        Licencia::olvidar();
+        // Sucursal o agencia de los documentos (y el establecimiento de la serie).
+        foreach (['factura', 'orden_compra', 'ticket', 'serie_facturacion'] as $tabla) {
+            Schema::table($tabla, fn (Blueprint $t) => $t->unsignedInteger('id_sucursal')->nullable());
+        }
     }
 
     protected function crearUsuario(array $datos = [], string $rol = 'Administrador', bool $rolActivo = true): Usuario
@@ -1053,7 +1116,8 @@ trait EsquemaNexus
             'nombre_completo' => 'Administrador Nexus',
             'activo' => true,
         ], $datos));
-        $idRol = DB::table('rol')->insertGetId(['id_empresa' => 1, 'nombre' => $rol, 'activo' => $rolActivo]);
+        // El rol es de la empresa del usuario (los permisos se calculan por empresa).
+        $idRol = DB::table('rol')->insertGetId(['id_empresa' => $usuario->id_empresa, 'nombre' => $rol, 'activo' => $rolActivo]);
         DB::table('usuario_rol')->insert(['id_usuario' => $usuario->id_usuario, 'id_rol' => $idRol]);
 
         return $usuario;

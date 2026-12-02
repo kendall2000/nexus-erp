@@ -34,11 +34,14 @@
                 <button class="btn btn-phoenix-danger" type="button" data-bs-toggle="collapse" data-bs-target="#baja">Dar de baja</button>
             @endif
             @if ($puedeEditar && $deBaja)
-                <form method="POST" action="{{ route('empleados.reactivar', $e->id_empleado) }}">
+                <form method="POST" action="{{ route('empleados.reactivar', $e->id_empleado) }}" class="d-flex gap-2 align-items-center">
                     @csrf
                     @method('PATCH')
-                    <button class="btn btn-phoenix-success" type="submit">Reactivar</button>
+                    <label class="fs--1 text-700 text-nowrap mb-0" for="fecha_reingreso">Reingreso</label>
+                    <input class="form-control form-control-sm @error('fecha_reingreso') is-invalid @enderror" id="fecha_reingreso" name="fecha_reingreso" type="date" value="{{ old('fecha_reingreso', today()->toDateString()) }}" required title="Nueva fecha de ingreso: la antigüedad cuenta desde aquí" />
+                    <button class="btn btn-phoenix-success text-nowrap" type="submit">Reactivar</button>
                 </form>
+                @error('fecha_reingreso')<div class="text-danger fs--1 w-100">{{ $message }}</div>@enderror
             @endif
             @if ($yo->puede('empleados.eliminar'))
                 <form method="POST" action="{{ route('empleados.destroy', $e->id_empleado) }}" onsubmit="return confirm(@js('¿Eliminar a '.$e->nombre_completo.'? Solo se permite si nunca estuvo en nómina ni asistencia.'))">
@@ -47,15 +50,17 @@
                     <button class="btn btn-phoenix-danger btn-icon" type="submit" title="Eliminar"><span class="fas fa-trash"></span></button>
                 </form>
             @endif
-            <button class="btn btn-phoenix-secondary btn-sm" type="button" data-auditoria-tabla="empleado" data-auditoria-id="{{ $e->id_empleado }}" title="Ver historial de cambios">
-                <span class="fas fa-history me-1"></span>Bitácora
-            </button>
+            @if (auth()->user()->puede('bitacora.ver'))
+                <button class="btn btn-phoenix-secondary btn-sm" type="button" data-auditoria-tabla="empleado" data-auditoria-id="{{ $e->id_empleado }}" title="Ver historial de cambios">
+                    <span class="fas fa-history me-1"></span>Bitácora
+                </button>
+            @endif
         </x-slot:acciones>
     </x-page-header>
 
     <div class="row g-3 mb-4">
         <div class="col-sm-6 col-xl-3">
-            <x-stat-card etiqueta="Salario Base" :valor="$cv ? $cv->moneda.' '.$dinero($cv->salario_base) : 'Sin contrato'" icono="fas fa-money-check-alt" color="primary" :subtexto="$cv ? $cv->numero_contrato.' · '.($tipos[$cv->tipo] ?? $cv->tipo) : 'Pendiente de registro'" />
+            <x-stat-card etiqueta="Salario Base" :valor="$cv ? $cv->moneda.' '.$dinero($salarioHoy) : 'Sin contrato'" icono="fas fa-money-check-alt" color="primary" :subtexto="$cv ? ($proximoSalario ? 'Cambia a '.$dinero($proximoSalario->salario_nuevo).' el '.$proximoSalario->fecha_efectiva->format('d/m/Y') : $cv->numero_contrato.' · '.($tipos[$cv->tipo] ?? $cv->tipo)) : 'Pendiente de registro'" />
         </div>
         <div class="col-sm-6 col-xl-3">
             <x-stat-card etiqueta="Antigüedad" :valor="$e->antiguedad_anios.' años'" icono="fas fa-calendar-check" color="info" :subtexto="'Ingreso: '.($e->fecha_ingreso?->format('d/m/Y') ?? '—')" />
@@ -160,8 +165,9 @@
 
                     @if ($cv)
                         <dl class="row mb-3">
-                            <dt class="col-5 text-700">Salario base</dt><dd class="col-7 fs-0 fw-bold">{{ $cv->moneda }} {{ $dinero($cv->salario_base) }}
+                            <dt class="col-5 text-700">Salario base</dt><dd class="col-7 fs-0 fw-bold">{{ $cv->moneda }} {{ $dinero($salarioHoy) }}
                                 @if ($rango)<span class="badge badge-phoenix badge-phoenix-{{ $rango['dentro'] ? 'success' : 'warning' }} fs--2 align-middle ms-1">{{ $rango['dentro'] ? 'En rango del cargo' : 'Fuera de rango' }}</span>@endif</dd>
+                            @if ($proximoSalario)<dt class="col-5 text-700">Cambio programado</dt><dd class="col-7"><span class="badge badge-phoenix badge-phoenix-info fs--2">{{ $cv->moneda }} {{ $dinero($proximoSalario->salario_nuevo) }} desde el {{ $proximoSalario->fecha_efectiva->format('d/m/Y') }}</span></dd>@endif
                             @if ($rango)<dt class="col-5 text-700">Rango del cargo</dt><dd class="col-7">{{ $rango['min'] !== null ? $dinero($rango['min']) : '—' }} – {{ $rango['max'] !== null ? $dinero($rango['max']) : '—' }}</dd>@endif
                             <dt class="col-5 text-700">Contrato</dt><dd class="col-7">{{ $cv->numero_contrato }} · {{ $tipos[$cv->tipo] ?? $cv->tipo }}</dd>
                             <dt class="col-5 text-700">Vigencia</dt><dd class="col-7">{{ $cv->fecha_inicio?->format('d/m/Y') }} – {{ $cv->fecha_fin?->format('d/m/Y') ?? 'indefinido' }}</dd>
@@ -176,7 +182,7 @@
                             <form method="POST" action="{{ route('empleados.salario', $e->id_empleado) }}" class="row g-2 border rounded p-2 mb-3">
                                 @csrf
                                 @if ($errors->salario->any())<div class="col-12 text-danger">{{ $errors->salario->first() }}</div>@endif
-                                <div class="col-md-4"><select class="form-select form-select-sm" name="tipo_cambio">@foreach ($cambios as $c => $n)<option value="{{ $c }}" @selected(old('tipo_cambio') === $c)>{{ $n }}</option>@endforeach</select></div>
+                                <div class="col-md-4"><select data-choices="data-choices" class="form-select form-select-sm" name="tipo_cambio">@foreach ($cambios as $c => $n)<option value="{{ $c }}" @selected(old('tipo_cambio') === $c)>{{ $n }}</option>@endforeach</select></div>
                                 <div class="col-md-4"><input class="form-control form-control-sm" name="salario_nuevo" type="number" step="0.01" min="0.01" value="{{ old('salario_nuevo') }}" placeholder="Salario nuevo" required /></div>
                                 <div class="col-md-4"><input class="form-control form-control-sm" name="fecha_efectiva" type="date" value="{{ old('fecha_efectiva', now()->format('Y-m-d')) }}" required /></div>
                                 <div class="col-md-8"><input class="form-control form-control-sm" name="motivo" value="{{ old('motivo') }}" maxlength="300" placeholder="Motivo" required /></div>
@@ -189,13 +195,13 @@
                                 @if ($errors->contrato->any())<div class="col-12 text-danger">{{ $errors->contrato->first() }}</div>@endif
                                 @if ($cv)<div class="col-12 text-700">El contrato actual quedará como renovado.</div>@endif
                                 <div class="col-md-4"><input class="form-control form-control-sm text-uppercase" name="numero_contrato" value="{{ old('numero_contrato') }}" maxlength="50" placeholder="{{ $siguienteContrato }}" title="Número (vacío = automático)" /></div>
-                                <div class="col-md-4"><select class="form-select form-select-sm" name="tipo">@foreach ($tipos as $c => $n)<option value="{{ $c }}" @selected(old('tipo', $e->tipo_contrato) === $c)>{{ $n }}</option>@endforeach</select></div>
-                                <div class="col-md-4"><select class="form-select form-select-sm" name="jornada">@foreach ($jornadas as $c => $n)<option value="{{ $c }}" @selected(old('jornada') === $c)>{{ $n }}</option>@endforeach</select></div>
+                                <div class="col-md-4"><select data-choices="data-choices" class="form-select form-select-sm" name="tipo">@foreach ($tipos as $c => $n)<option value="{{ $c }}" @selected(old('tipo', $e->tipo_contrato) === $c)>{{ $n }}</option>@endforeach</select></div>
+                                <div class="col-md-4"><select data-choices="data-choices" class="form-select form-select-sm" name="jornada">@foreach ($jornadas as $c => $n)<option value="{{ $c }}" @selected(old('jornada') === $c)>{{ $n }}</option>@endforeach</select></div>
                                 <div class="col-md-4"><label class="fs--2 text-600">Inicio</label><input class="form-control form-control-sm" name="fecha_inicio" type="date" value="{{ old('fecha_inicio', ($cv ? now() : $e->fecha_ingreso)?->format('Y-m-d')) }}" required /></div>
                                 <div class="col-md-4"><label class="fs--2 text-600">Fin (si aplica)</label><input class="form-control form-control-sm" name="fecha_fin" type="date" value="{{ old('fecha_fin') }}" /></div>
                                 <div class="col-md-4"><label class="fs--2 text-600">Horas por semana</label><input class="form-control form-control-sm" name="horas_semana" type="number" min="1" max="72" value="{{ old('horas_semana', 44) }}" required /></div>
                                 <div class="col-md-5"><input class="form-control form-control-sm" name="salario_base" type="number" step="0.01" min="0.01" value="{{ old('salario_base', $cv?->salario_base ? (float) $cv->salario_base : '') }}" placeholder="Salario base mensual" required /></div>
-                                <div class="col-md-3"><select class="form-select form-select-sm" name="moneda">@foreach ($monedas as $m)<option value="{{ $m->codigo }}" @selected(old('moneda', $cv->moneda ?? 'GTQ') === $m->codigo)>{{ $m->codigo }}</option>@endforeach</select></div>
+                                <div class="col-md-3"><select data-choices="data-choices" class="form-select form-select-sm" name="moneda">@foreach ($monedas as $m)<option value="{{ $m->codigo }}" @selected(old('moneda', $cv->moneda ?? 'GTQ') === $m->codigo)>{{ $m->codigo }}</option>@endforeach</select></div>
                                 <div class="col-md-4"><button class="btn btn-primary btn-sm w-100" type="submit">Guardar contrato</button></div>
                             </form>
                         </div>
@@ -232,13 +238,13 @@
                 <h5 class="mb-0 text-1100"><span class="fas fa-folder-open text-primary me-2"></span>Documentos del expediente</h5>
                 @if ($puedeEditar && $contaboListo)<button class="btn btn-phoenix-primary btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#documento">Subir documento</button>@endif
             </div>
-            @if ($puedeEditar && ! $contaboListo)<p class="text-warning">La subida de archivos no está configurada (faltan las credenciales de Contabo en el .env).</p>@endif
+            @if ($puedeEditar && ! $contaboListo)<p class="text-warning">{{ \App\Support\Archivos::problema(\App\Support\Archivos::DISCO_PRIVADO) }}</p>@endif
             @if ($puedeEditar && $contaboListo)
                 <div class="collapse {{ $errors->documento->any() ? 'show' : '' }}" id="documento">
                     <form method="POST" action="{{ route('empleados.documentos.store', $e->id_empleado) }}" enctype="multipart/form-data" class="row g-2 border rounded p-2 mb-3">
                         @csrf
                         @if ($errors->documento->any())<div class="col-12 text-danger">{{ $errors->documento->first() }}</div>@endif
-                        <div class="col-md-3"><label class="fs--2 text-600">Tipo</label><select class="form-select form-select-sm" name="tipo_documento">@foreach ($tiposDocumento as $c => $n)<option value="{{ $c }}" @selected(old('tipo_documento') === $c)>{{ $n }}</option>@endforeach</select></div>
+                        <div class="col-md-3"><label class="fs--2 text-600">Tipo</label><select data-choices="data-choices" class="form-select form-select-sm" name="tipo_documento">@foreach ($tiposDocumento as $c => $n)<option value="{{ $c }}" @selected(old('tipo_documento') === $c)>{{ $n }}</option>@endforeach</select></div>
                         <div class="col-md-4"><label class="fs--2 text-600">Nombre (vacío = el del archivo)</label><input class="form-control form-control-sm" name="nombre" value="{{ old('nombre') }}" maxlength="200" /></div>
                         <div class="col-md-5"><label class="fs--2 text-600">Archivo (PDF, imagen o Word, hasta 10 MB)</label><input class="form-control form-control-sm" name="archivo" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx" required /></div>
                         <div class="col-md-3"><label class="fs--2 text-600">Emisión</label><input class="form-control form-control-sm" name="fecha_emision" type="date" value="{{ old('fecha_emision') }}" /></div>
@@ -253,7 +259,7 @@
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 border-bottom border-200 py-2">
                     <div>
                         <span class="badge badge-phoenix badge-phoenix-secondary me-1">{{ $tiposDocumento[$d->tipo_documento] ?? $d->tipo_documento }}</span>
-                        <a class="fw-semi-bold text-decoration-none" href="{{ $d->url_archivo }}" target="_blank" rel="noopener noreferrer">{{ $d->nombre }}</a>
+                        <a class="fw-semi-bold text-decoration-none" href="{{ route('empleados.documentos.show', [$e->id_empleado, $d->id_doc]) }}" target="_blank" rel="noopener noreferrer">{{ $d->nombre }}</a>
                         @if ($vence !== null && $vence < 0)<span class="badge badge-phoenix badge-phoenix-danger ms-1">Vencido</span>
                         @elseif ($vence !== null && $vence <= 30)<span class="badge badge-phoenix badge-phoenix-warning ms-1">Vence en {{ $vence }} días</span>@endif
                         <span class="d-block text-600">{{ collect([$d->fecha_emision ? 'Emitido el '.$d->fecha_emision->format('d/m/Y') : null, $d->fecha_vencimiento ? 'vence el '.$d->fecha_vencimiento->format('d/m/Y') : null, $d->observaciones, 'subido el '.$d->created_at?->format('d/m/Y')])->filter()->implode(' · ') }}</span>

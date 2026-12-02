@@ -175,6 +175,39 @@ class OrdenesCompraTest extends TestCase
         $this->actingAs($comprador)->patch(route('ordenes-compra.aprobar', $oc->id_oc))->assertForbidden();
         $this->actingAs($comprador)->patch(route('ordenes-compra.cancelar', $oc->id_oc))->assertForbidden();
         $this->actingAs($comprador)->get(route('ordenes-compra.imprimir', $oc->id_oc))->assertForbidden();
+        $this->actingAs($comprador)->get(route('ordenes-compra.pdf', $oc->id_oc))->assertForbidden();
+    }
+
+    public function test_el_borrador_se_edita_con_permiso_y_se_le_agregan_lineas(): void
+    {
+        $comprador = $this->crearUsuario(['username' => 'c', 'email' => 'c@nexus.test'], 'Compras');
+        $this->darPermisos($comprador, ['ordenes_compra.ver', 'ordenes_compra.crear', 'ordenes_compra.editar']);
+        $this->actingAs($comprador)->post(route('ordenes-compra.store'), $this->datos());
+        $oc = $this->orden();
+        $urlEditar = route('ordenes-compra.edit', $oc->id_oc);
+
+        // El botón de editar aparece en el detalle y en el listado mientras sea borrador.
+        $this->actingAs($comprador)->get(route('ordenes-compra.show', $oc->id_oc))->assertOk()->assertSee($urlEditar);
+        $this->actingAs($comprador)->get(route('ordenes-compra.index'))->assertOk()->assertSee($urlEditar);
+        $this->actingAs($comprador)->get($urlEditar)->assertOk();
+
+        $lineas = [
+            ['id_producto' => $this->ids['producto'], 'cantidad_pedida' => 2, 'precio_unitario' => 50, 'descuento' => 0],
+            ['id_producto' => $this->ids['producto'], 'cantidad_pedida' => 3, 'precio_unitario' => 50, 'descuento' => 0],
+        ];
+        $this->actingAs($comprador)->put(route('ordenes-compra.update', $oc->id_oc), $this->datos(['lineas' => $lineas]))->assertSessionHasNoErrors();
+        $this->assertSame(2, DB::table('detalle_orden_compra')->where('id_oc', $oc->id_oc)->count());
+
+        // Sin el permiso de editar no se muestra el botón.
+        $lector = $this->crearUsuario(['username' => 'l', 'email' => 'l@nexus.test'], 'Lector');
+        $this->darPermisos($lector, ['ordenes_compra.ver']);
+        $this->actingAs($lector)->get(route('ordenes-compra.show', $oc->id_oc))->assertOk()->assertDontSee($urlEditar);
+        $this->actingAs($lector)->get($urlEditar)->assertForbidden();
+
+        // Aprobada ya no se edita.
+        DB::table('orden_compra')->where('id_oc', $oc->id_oc)->update(['estado' => 'ENVIADA']);
+        $this->actingAs($comprador)->get(route('ordenes-compra.show', $oc->id_oc))->assertOk()->assertDontSee($urlEditar);
+        $this->actingAs($comprador)->get($urlEditar)->assertRedirect(route('ordenes-compra.show', $oc->id_oc));
     }
 
     public function test_imprimir_y_exportar(): void
@@ -185,6 +218,12 @@ class OrdenesCompraTest extends TestCase
 
         $this->actingAs($admin)->get(route('ordenes-compra.imprimir', $oc->id_oc))->assertOk()->assertSee('ORDEN DE COMPRA')->assertSee('Cemento');
         $this->assertStringContainsString($oc->numero_oc, $this->actingAs($admin)->get(route('ordenes-compra.exportar'))->streamedContent());
+
+        // Descarga en PDF real (dompdf), no la página para imprimir.
+        $pdf = $this->actingAs($admin)->get(route('ordenes-compra.pdf', $oc->id_oc));
+        $pdf->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF', $pdf->getContent());
+        $this->assertStringContainsString('attachment', $pdf->headers->get('Content-Disposition'));
     }
 
     public function test_no_toca_ordenes_de_otra_empresa(): void
@@ -208,5 +247,107 @@ class OrdenesCompraTest extends TestCase
     public function test_la_api_de_ordenes_ya_no_existe(): void
     {
         $this->actingAs($this->crearUsuario())->getJson('/api/v1/inventario/ordenes-compra')->assertNotFound();
+    }
+
+    public function test_cancelar_revierte_lo_ejecutado_aunque_el_presupuesto_se_haya_cerrado(): void
+    {
+        $admin = $this->crearUsuario();
+        $p = $this->presupuesto(1000);
+        $this->actingAs($admin)->post(route('ordenes-compra.store'), $this->datos());
+        $id = $this->orden()->id_oc;
+        $this->actingAs($admin)->patch(route('ordenes-compra.aprobar', $id))->assertSessionHasNoErrors();
+        $this->assertSame([100.0, 100.0], $this->ejecutado($p));
+
+        // Antes buscaba solo presupuestos APROBADOS al revertir: con el presupuesto cerrado no restaba nada.
+        DB::table('presupuesto_anual')->update(['estado' => 'CERRADO']);
+        $this->actingAs($admin)->patch(route('ordenes-compra.cancelar', $id))->assertSessionHasNoErrors();
+
+        $this->assertSame([0.0, 0.0], $this->ejecutado($p));
+        $this->assertSame(1, DB::table('ejecucion_presupuesto')->whereNotNull('revertido_at')->count());
+    }
+
+    public function test_cancelar_no_resta_si_al_aprobar_no_habia_presupuesto_aprobado(): void
+    {
+        $admin = $this->crearUsuario();
+        $p = $this->presupuesto(1000, 'CERRADO');
+        $this->actingAs($admin)->post(route('ordenes-compra.store'), $this->datos());
+        $id = $this->orden()->id_oc;
+        $this->actingAs($admin)->patch(route('ordenes-compra.aprobar', $id));
+        $this->assertSame([0.0, 0.0], $this->ejecutado($p));
+
+        // Se reabre con lo ejecutado por otras órdenes; cancelar esta no debe restarle nada.
+        DB::table('presupuesto_anual')->update(['estado' => 'APROBADO', 'eje_'.PresupuestoAnual::MESES[now()->month] => 300, 'total_ejecutado' => 300]);
+        $this->actingAs($admin)->patch(route('ordenes-compra.cancelar', $id))->assertSessionHasNoErrors();
+
+        $this->assertSame([300.0, 300.0], $this->ejecutado($p));
+    }
+
+    public function test_cancelar_resta_de_la_partida_original_aunque_el_producto_cambie_de_centro(): void
+    {
+        $admin = $this->crearUsuario();
+        $p = $this->presupuesto(1000);
+        $otroCentro = DB::table('centro_costo')->insertGetId(['id_empresa' => 1, 'codigo' => 'CC2', 'nombre' => 'Ventas']);
+        $otro = DB::table('presupuesto_anual')->insertGetId(['id_empresa' => 1, 'id_centro' => $otroCentro, 'id_cuenta' => $this->ids['cuenta'],
+            'anio' => now()->year, 'total_presupuestado' => 1000, 'estado' => 'APROBADO']);
+        $this->actingAs($admin)->post(route('ordenes-compra.store'), $this->datos());
+        $id = $this->orden()->id_oc;
+        $this->actingAs($admin)->patch(route('ordenes-compra.aprobar', $id));
+
+        DB::table('producto')->update(['id_centro_default' => $otroCentro]);
+        $this->actingAs($admin)->patch(route('ordenes-compra.cancelar', $id))->assertSessionHasNoErrors();
+
+        $this->assertSame([0.0, 0.0], $this->ejecutado($p));
+        $this->assertSame([0.0, 0.0], $this->ejecutado($otro)); // antes quedaba en -100
+    }
+
+    public function test_orden_aprobada_antes_del_registro_se_revierte_como_antes(): void
+    {
+        $admin = $this->crearUsuario();
+        $p = $this->presupuesto(1000);
+        $this->actingAs($admin)->post(route('ordenes-compra.store'), $this->datos());
+        $id = $this->orden()->id_oc;
+        $this->actingAs($admin)->patch(route('ordenes-compra.aprobar', $id));
+        DB::table('ejecucion_presupuesto')->delete(); // como si se hubiera aprobado con el código anterior
+
+        $this->actingAs($admin)->patch(route('ordenes-compra.cancelar', $id))->assertSessionHasNoErrors();
+
+        $this->assertSame([0.0, 0.0], $this->ejecutado($p));
+    }
+
+    public function test_resync_rehace_el_ejecutado_desde_lo_registrado(): void
+    {
+        $admin = $this->crearUsuario();
+        $p = $this->presupuesto(1000);
+        $this->actingAs($admin)->post(route('ordenes-compra.store'), $this->datos());
+        $this->actingAs($admin)->patch(route('ordenes-compra.aprobar', $this->orden()->id_oc));
+        // Una orden aprobada antes del registro y otra cancelada.
+        $this->actingAs($admin)->post(route('ordenes-compra.store'), $this->datos());
+        $this->actingAs($admin)->patch(route('ordenes-compra.aprobar', $antigua = $this->orden()->id_oc));
+        DB::table('ejecucion_presupuesto')->where('id_documento', $antigua)->delete();
+        $this->actingAs($admin)->post(route('ordenes-compra.store'), $this->datos());
+        $this->actingAs($admin)->patch(route('ordenes-compra.cancelar', $this->orden()->id_oc));
+        DB::table('presupuesto_anual')->update(['total_ejecutado' => 999]); // descuadrado a mano
+
+        $this->artisan('presupuesto:resync', ['--dry-run' => true])->assertSuccessful();
+        $this->assertSame(999.0, $this->ejecutado($p)[1]);
+
+        $this->artisan('presupuesto:resync')->assertSuccessful();
+        $this->assertSame([200.0, 200.0], $this->ejecutado($p));
+        $this->assertSame(1, DB::table('ejecucion_presupuesto')->where('id_documento', $antigua)->count());
+    }
+
+    public function test_no_se_edita_ni_elimina_una_orden_ya_aprobada(): void
+    {
+        $admin = $this->crearUsuario();
+        $this->actingAs($admin)->post(route('ordenes-compra.store'), $this->datos());
+        $id = $this->orden()->id_oc;
+        $this->actingAs($admin)->patch(route('ordenes-compra.aprobar', $id));
+
+        $this->actingAs($admin)->put(route('ordenes-compra.update', $id), $this->datos(['lineas' => [
+            ['id_producto' => $this->ids['producto'], 'cantidad_pedida' => 50, 'precio_unitario' => 50, 'descuento' => 0],
+        ]]))->assertSessionHasErrors('orden');
+        $this->actingAs($admin)->delete(route('ordenes-compra.destroy', $id))->assertSessionHasErrors('orden');
+
+        $this->assertSame(2.0, (float) DB::table('detalle_orden_compra')->where('id_oc', $id)->value('cantidad_pedida'));
     }
 }

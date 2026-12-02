@@ -52,10 +52,12 @@ class PrestacionesTest extends TestCase
         $luis = $this->empleado('Luis', 'Pérez', 3650, '2026-06-01');
         $this->empleado('Sin', 'Contrato', null);
         $this->empleado('Rita', 'Rotativa', null, '2025-01-01', ['es_rotativo' => true, 'tarifa_dia' => 120]);
-        $this->empleado('De', 'Baja', 3000, '2025-01-01', ['estado' => 'BAJA', 'fecha_baja' => '2026-03-01']);
+        $deBaja = $this->empleado('De', 'Baja', 3000, '2025-01-01', ['estado' => 'BAJA', 'fecha_baja' => '2026-03-01']);
 
         $this->post(route('prestaciones.calcular'), ['tipo' => 'AGUINALDO', 'anio' => 2026])->assertSessionHasNoErrors()->assertSessionHas('status', fn ($m) => str_contains($m, 'Sin Contrato') && ! str_contains($m, 'Rita'));
-        $this->assertSame(2, DB::table('prestacion_laboral')->count());
+        $this->assertSame(3, DB::table('prestacion_laboral')->count());
+        // Quien ya se fue también cobra lo que trabajó del periodo: 1 dic 2025 – 1 mar 2026 = 91 días.
+        $this->assertSame([747.95, 91.0], [(float) $this->prestacion($deBaja, 'AGUINALDO')->monto_calculado, (float) $this->prestacion($deBaja, 'AGUINALDO')->dias_calculados]);
         // Ana trabajó el periodo completo (dic 2025 – nov 2026): un salario. Luis entró el 1 de junio: 183 días.
         $this->assertSame([4000.0, 365.0, '2026'], [(float) $this->prestacion($this->ana, 'AGUINALDO')->monto_calculado, (float) $this->prestacion($this->ana, 'AGUINALDO')->dias_calculados, $this->prestacion($this->ana, 'AGUINALDO')->periodo_calculo]);
         $this->assertSame([1830.0, 183.0], [(float) $this->prestacion($luis, 'AGUINALDO')->monto_calculado, (float) $this->prestacion($luis, 'AGUINALDO')->dias_calculados]);
@@ -77,7 +79,7 @@ class PrestacionesTest extends TestCase
         $idLuis = $this->prestacion($luis, 'AGUINALDO')->id_prestacion;
 
         // No se paga sin aprobar; aprobada ya no se elimina.
-        $this->patch(route('prestaciones.pagar', $idAna), ['fecha_pago' => '2026-12-15'])->assertSessionHasErrors('prestacion');
+        $this->patch(route('prestaciones.pagar', $idAna), ['fecha_pago' => '2026-12-05'])->assertSessionHasErrors('prestacion');
         $this->patch(route('prestaciones.aprobar', $idAna))->assertSessionHasNoErrors();
         $this->delete(route('prestaciones.destroy', $idAna))->assertSessionHasErrors('prestacion');
 
@@ -88,9 +90,9 @@ class PrestacionesTest extends TestCase
 
         // Por lote: aprobar las calculadas y pagar las aprobadas del grupo.
         $this->patch(route('prestaciones.lote.aprobar'), ['periodo' => '2026', 'tipo' => 'AGUINALDO'])->assertSessionHasNoErrors();
-        $this->patch(route('prestaciones.lote.pagar'), ['periodo' => '2026', 'tipo' => 'AGUINALDO', 'fecha_pago' => '2026-12-15'])->assertSessionHasNoErrors();
+        $this->patch(route('prestaciones.lote.pagar'), ['periodo' => '2026', 'tipo' => 'AGUINALDO', 'fecha_pago' => '2026-12-05'])->assertSessionHasNoErrors();
         $this->assertSame(['PAGADO', 'PAGADO'], DB::table('prestacion_laboral')->orderBy('id_prestacion')->pluck('estado')->all());
-        $this->assertSame('2026-12-15', substr(DB::table('prestacion_laboral')->where('id_prestacion', $idLuis)->value('fecha_pago'), 0, 10));
+        $this->assertSame('2026-12-05', substr(DB::table('prestacion_laboral')->where('id_prestacion', $idLuis)->value('fecha_pago'), 0, 10));
         $this->patch(route('prestaciones.lote.aprobar'), ['periodo' => '2026', 'tipo' => 'AGUINALDO'])->assertSessionHasErrors('prestacion');
     }
 
@@ -136,17 +138,22 @@ class PrestacionesTest extends TestCase
 
     public function test_documentos_del_expediente(): void
     {
-        config(['filesystems.disks.contabo' => array_merge(config('filesystems.disks.contabo'), ['key' => 'k', 'secret' => 's', 'bucket' => 'b', 'url' => 'https://cdn.test/nexus'])]);
+        foreach (['contabo', 'contabo_privado'] as $disco) {
+            config(["filesystems.disks.{$disco}" => array_merge(config("filesystems.disks.{$disco}"), ['key' => 'k', 'secret' => 's', 'bucket' => 'b', 'url' => 'https://cdn.test/nexus'])]);
+        }
         Storage::fake('contabo', ['url' => 'https://cdn.test/nexus']);
+        Storage::fake('contabo_privado');
         $this->actingAs($this->crearUsuario());
 
         $this->post(route('empleados.documentos.store', $this->ana), ['tipo_documento' => 'ANTECEDENTES', 'archivo' => UploadedFile::fake()->create('antecedentes penales.pdf', 200, 'application/pdf'),
             'fecha_emision' => '2026-11-20', 'fecha_vencimiento' => '2026-12-20'])->assertSessionHasNoErrors();
         $d = DB::table('empleado_documento')->sole();
         $this->assertSame(['antecedentes penales', 'ANTECEDENTES'], [$d->nombre, $d->tipo_documento]);
-        $this->assertStringStartsWith("https://cdn.test/nexus/empleados/{$this->ana}/", $d->url_archivo);
-        $ruta = substr($d->url_archivo, strlen('https://cdn.test/nexus/'));
-        Storage::disk('contabo')->assertExists($ruta);
+        // Va al disco privado y en la BD queda la ruta, no una URL pública.
+        $this->assertMatchesRegularExpression("#^expedientes/{$this->ana}/[A-Za-z0-9]{40}\\.pdf$#", $d->url_archivo);
+        $ruta = $d->url_archivo;
+        Storage::disk('contabo_privado')->assertExists($ruta);
+        $this->assertSame([], Storage::disk('contabo')->allFiles());
         $this->get(route('empleados.show', $this->ana))->assertOk()->assertSee('antecedentes penales')->assertSee('Vence en 15 días');
 
         // Solo PDF, imagen o Word; el vencimiento no puede ser antes de la emisión.
@@ -159,7 +166,7 @@ class PrestacionesTest extends TestCase
         $this->delete(route('empleados.documentos.destroy', [$luis, $d->id_doc]))->assertNotFound();
         $this->delete(route('empleados.documentos.destroy', [$this->ana, $d->id_doc]))->assertSessionHasNoErrors();
         $this->assertSame(0, DB::table('empleado_documento')->count());
-        Storage::disk('contabo')->assertMissing($ruta);
+        Storage::disk('contabo_privado')->assertMissing($ruta);
 
         $lector = $this->crearUsuario(['username' => 'l', 'email' => 'l@nexus.test'], 'Lector');
         $this->darPermisos($lector, ['empleados.ver']);

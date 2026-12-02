@@ -85,6 +85,7 @@ class PrestacionController extends Controller
         return redirect()->route('prestaciones.index', ['anio' => $datos['anio'], 'tipo' => $datos['tipo']])
             ->with('status', Prestaciones::TIPOS[$datos['tipo']]." {$datos['anio']}: {$r['calculados']} empleados calculados."
                 .($r['conservados'] ? " {$r['conservados']} ya aprobados o pagados se conservaron." : '')
+                .($r['liquidados'] ? " {$r['liquidados']} con liquidación en el periodo (la liquidación lo paga)." : '')
                 .($r['sinContrato'] ? ' Sin contrato (no incluidos): '.implode(', ', $r['sinContrato']).'.' : ''));
     }
 
@@ -119,7 +120,7 @@ class PrestacionController extends Controller
 
     public function pagar(Request $request, int $prestacion): RedirectResponse
     {
-        $fecha = $request->validate(['fecha_pago' => ['required', 'date']])['fecha_pago'];
+        $fecha = $request->validate(['fecha_pago' => ['required', 'date', 'before_or_equal:today']], ['fecha_pago.before_or_equal' => 'La fecha de pago no puede ser futura.'])['fecha_pago'];
 
         return $this->transicion($this->deMiEmpresa($request)->whereKey($prestacion), 'APROBADO', ['estado' => 'PAGADO', 'fecha_pago' => $fecha], 'pagada', true);
     }
@@ -133,7 +134,7 @@ class PrestacionController extends Controller
     /** Paga todas las aprobadas de un grupo. */
     public function pagarLote(Request $request): RedirectResponse
     {
-        $fecha = $request->validate(['fecha_pago' => ['required', 'date']])['fecha_pago'];
+        $fecha = $request->validate(['fecha_pago' => ['required', 'date', 'before_or_equal:today']], ['fecha_pago.before_or_equal' => 'La fecha de pago no puede ser futura.'])['fecha_pago'];
 
         return $this->transicion($this->lote($request), 'APROBADO', ['estado' => 'PAGADO', 'fecha_pago' => $fecha], 'pagadas');
     }

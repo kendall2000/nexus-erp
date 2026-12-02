@@ -57,13 +57,13 @@
                             <div class="col-md-3"><label class="form-label" for="monedaCodigo">Moneda (código)</label><input class="form-control text-uppercase" id="monedaCodigo" name="monedaCodigo" value="{{ $v('monedaCodigo') }}" maxlength="3" required /></div>
                             <div class="col-md-3">
                                 <label class="form-label" for="zonaHoraria">Zona horaria</label>
-                                <select class="form-select" id="zonaHoraria" name="zonaHoraria" required>
+                                <select data-choices="data-choices" class="form-select" id="zonaHoraria" name="zonaHoraria" required>
                                     @foreach ($zonas as $zona)<option value="{{ $zona }}" @selected($v('zonaHoraria') === $zona)>{{ $zona }}</option>@endforeach
                                 </select>
                             </div>
                             <div class="col-md-3">
                                 <label class="form-label" for="formatoFecha">Formato de fecha</label>
-                                <select class="form-select" id="formatoFecha" name="formatoFecha" required>
+                                <select data-choices="data-choices" class="form-select" id="formatoFecha" name="formatoFecha" required>
                                     @foreach ($formatosFecha as $formato => $ejemplo)<option value="{{ $formato }}" @selected($v('formatoFecha') === $formato)>{{ $ejemplo }}</option>@endforeach
                                 </select>
                             </div>
@@ -107,7 +107,7 @@
                     {{-- Imágenes --}}
                     <div class="tab-pane fade {{ $activa === 'imagenes' ? 'show active' : '' }}" id="tab-imagenes" role="tabpanel">
                         @unless ($contaboListo)
-                            <div class="alert alert-soft-warning fs--1" role="alert">La subida de imágenes no está configurada: faltan las credenciales de Contabo en el <code>.env</code>. Puedes guardar lo demás.</div>
+                            <div class="alert alert-soft-warning fs--1" role="alert">{{ \App\Support\Archivos::problema() }} Puedes guardar lo demás.</div>
                         @endunless
                         <p class="text-700 fs--1">JPG, PNG, WEBP o ICO de hasta 4 MB. Se guardan en Contabo.</p>
                         <div class="row g-3">

@@ -12,6 +12,7 @@ use App\Models\RRHH\PrestamoEmpleado;
 use App\Services\RRHH\NominaService;
 use App\Support\ExportarCsv;
 use App\Support\Nomina;
+use App\Support\Salarios;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -36,6 +37,9 @@ class NominaController extends Controller
     public const TIPOS = ['MENSUAL' => 'Mensual', 'QUINCENAL' => 'Quincenal', 'CATORCENAL' => 'Catorcenal', 'SEMANAL' => 'Semanal'];
 
     private const EDITABLES = ['ABIERTO', 'EN_PROCESO'];
+
+    /** Días que puede abarcar cada tipo de periodo (mínimo, máximo). */
+    private const DURACIONES = ['MENSUAL' => [28, 31], 'QUINCENAL' => [13, 16], 'CATORCENAL' => [14, 14], 'SEMANAL' => [7, 7]];
 
     public function index(Request $request): View
     {
@@ -94,13 +98,26 @@ class NominaController extends Controller
             'nombre' => ['nullable', 'string', 'max:100'],
             'moneda' => ['required', Rule::exists('moneda', 'codigo')->where('activo', true)],
         ]);
-        $traslape = $this->periodos($request)->where('tipo', $datos['tipo'])
-            ->where('fecha_inicio', '<=', $datos['fecha_fin'])->where('fecha_fin', '>=', $datos['fecha_inicio'])->exists();
-        if ($traslape) {
-            throw ValidationException::withMessages(['fecha_inicio' => 'Ya hay un periodo '.strtolower(self::TIPOS[$datos['tipo']]).' que se cruza con esas fechas.']);
+        // La duración debe corresponder al tipo: un «mensual» de 15 días pagaría un mes completo.
+        $largo = (int) Carbon::parse($datos['fecha_inicio'])->diffInDays(Carbon::parse($datos['fecha_fin'])) + 1;
+        [$minimo, $maximo] = self::DURACIONES[$datos['tipo']];
+        if ($largo < $minimo || $largo > $maximo) {
+            throw ValidationException::withMessages(['fecha_fin' => 'Un periodo '.strtolower(self::TIPOS[$datos['tipo']])." dura de {$minimo} a {$maximo} días; estas fechas abarcan {$largo}."]);
         }
         $datos['nombre'] ??= Nomina::nombreSugerido($datos['tipo'], Carbon::parse($datos['fecha_inicio']));
-        $p = PeriodoNomina::create($datos + ['id_empresa' => $idEmpresa, 'estado' => 'ABIERTO', 'created_by' => $this->idUsuario($request)]);
+
+        // Cada periodo procesa a toda la planilla: dos periodos que se cruzan (de cualquier tipo)
+        // le pagarían dos veces los mismos días. Bloquea la empresa para que un doble clic no cree dos.
+        $p = DB::transaction(function () use ($request, $idEmpresa, $datos) {
+            DB::table('empresa')->where('id_empresa', $idEmpresa)->lockForUpdate()->first();
+            $cruce = $this->periodos($request)
+                ->where('fecha_inicio', '<=', $datos['fecha_fin'])->where('fecha_fin', '>=', $datos['fecha_inicio'])->first();
+            if ($cruce) {
+                throw ValidationException::withMessages(['fecha_inicio' => "Esas fechas se cruzan con el periodo «{$cruce->nombre}»: se pagarían dos veces los mismos días."]);
+            }
+
+            return PeriodoNomina::create($datos + ['id_empresa' => $idEmpresa, 'estado' => 'ABIERTO', 'created_by' => $this->idUsuario($request)]);
+        });
 
         return redirect()->route('nomina.show', $p->id_periodo)->with('status', "Periodo «{$p->nombre}» creado. Procésalo para calcular la nómina.");
     }
@@ -113,36 +130,67 @@ class NominaController extends Controller
             if (! in_array($p->estado, self::EDITABLES, true)) {
                 return back()->withErrors(['periodo' => 'El periodo ya está cerrado.']);
             }
-            $empleados = Empleado::query()->where('id_empresa', $p->id_empresa)->with(['cargo', 'contratos'])
-                ->where('fecha_ingreso', '<=', $p->fecha_fin)
-                ->where(fn ($q) => $q->whereNull('fecha_baja')->orWhere('fecha_baja', '>=', $p->fecha_inicio))->get();
-
-            $procesados = 0;
-            $sinContrato = [];
-            foreach ($empleados as $e) {
-                // Contrato que cubre el periodo (el vigente, o el rescindido si la baja cae dentro).
-                $contrato = $e->contratos->filter(fn ($c) => $c->fecha_inicio->lte($p->fecha_fin) && (! $c->fecha_fin || $c->fecha_fin->gte($p->fecha_inicio)))
-                    ->sortByDesc('fecha_inicio')->first();
-                // Un rotativo sin contrato entra solo si cubrió a alguien en el periodo: cobra por día.
-                if (! $contrato && $e->es_rotativo) {
-                    if (Nomina::coberturas($p, $e->id_empleado)->isEmpty()) {
-                        continue;
-                    }
-                } elseif (! $contrato) {
-                    $sinContrato[] = $e->nombre_completo;
-
-                    continue;
-                }
-                Nomina::procesarEmpleado($p, $e, (float) ($contrato?->salario_base ?? 0));
-                $procesados++;
-            }
-            Nomina::totalesPeriodo($p);
+            [$procesados, $sinContrato, $obsoletos] = $this->calcularPeriodo($p);
             $p->update(['estado' => 'EN_PROCESO']);
 
-            return back()->with('status', "Nómina calculada para {$procesados} empleados.".($sinContrato ? ' Sin contrato vigente (no incluidos): '.implode(', ', $sinContrato).'.' : ''));
+            return back()->with('status', "Nómina calculada para {$procesados} empleados."
+                .($obsoletos ? " Se quitaron {$obsoletos} que ya no corresponden a este periodo." : '')
+                .($sinContrato ? ' Sin contrato vigente (no incluidos): '.implode(', ', $sinContrato).'.' : ''));
         });
     }
 
+    /**
+     * Calcula (o recalcula) a todos los empleados con contrato vigente en el periodo, quita a
+     * quien ya no corresponde y actualiza los totales. Respeta los ajustes manuales.
+     *
+     * @return array{0: int, 1: list<string>, 2: int} procesados, sin contrato, quitados
+     */
+    private function calcularPeriodo(PeriodoNomina $p): array
+    {
+        $empleados = Empleado::query()->where('id_empresa', $p->id_empresa)->with(['cargo', 'contratos', 'historialSalarial'])
+            ->where('fecha_ingreso', '<=', $p->fecha_fin)
+            ->where(fn ($q) => $q->whereNull('fecha_baja')->orWhere('fecha_baja', '>=', $p->fecha_inicio))->get();
+
+        $procesados = 0;
+        $sinContrato = [];
+        $incluidos = [];
+        foreach ($empleados as $e) {
+            // Contrato que cubre el periodo (el vigente, o el rescindido si la baja cae dentro).
+            $contrato = $e->contratos->filter(fn ($c) => $c->fecha_inicio->lte($p->fecha_fin) && (! $c->fecha_fin || $c->fecha_fin->gte($p->fecha_inicio)))
+                ->sortByDesc('fecha_inicio')->first();
+            // Un rotativo sin contrato entra solo si cubrió a alguien en el periodo: cobra por día.
+            if (! $contrato && $e->es_rotativo) {
+                if (Nomina::coberturas($p, $e->id_empleado)->isEmpty()) {
+                    continue;
+                }
+            } elseif (! $contrato) {
+                $sinContrato[] = $e->nombre_completo;
+
+                continue;
+            }
+            // Salario según la fecha efectiva de cada cambio: un aumento a mitad del periodo
+            // se prorratea por días y uno con fecha futura todavía no cuenta.
+            $salario = 0.0;
+            if ($contrato) {
+                $desde = $e->fecha_ingreso && $e->fecha_ingreso->gt($p->fecha_inicio) ? $e->fecha_ingreso : $p->fecha_inicio;
+                $hasta = $e->fecha_baja && $e->fecha_baja->lt($p->fecha_fin) ? $e->fecha_baja : $p->fecha_fin;
+                $salario = Salarios::promedio($e, $desde, $hasta) ?? (float) $contrato->salario_base;
+            }
+            Nomina::procesarEmpleado($p, $e, $salario);
+            $incluidos[] = $e->id_empleado;
+            $procesados++;
+        }
+        // Quien ya no califica (cobertura anulada, contrato que ya no cubre el periodo, baja
+        // anterior) sale de la nómina: si no, se le pagaría lo calculado antes.
+        $obsoletos = $p->detalles()->whereNotIn('id_empleado', $incluidos)->pluck('id_detalle');
+        if ($obsoletos->isNotEmpty()) {
+            DetalleNominaConcepto::query()->whereIn('id_detalle', $obsoletos)->delete();
+            DetalleNomina::query()->whereIn('id_detalle', $obsoletos)->delete();
+        }
+        Nomina::totalesPeriodo($p);
+
+        return [$procesados, $sinContrato, $obsoletos->count()];
+    }
     /** Ajustes por empleado: días trabajados y conceptos manuales (horas extra, bonos, descuentos). */
     public function ajustar(Request $request, int $periodo, int $detalle): RedirectResponse
     {
@@ -161,8 +209,19 @@ class NominaController extends Controller
             'descripcion' => ['nullable', 'string', 'max:200'],
         ], ['dias_trabajados.max' => "Un periodo {$p->tipo} tiene como máximo {$diasPeriodo} días."]);
 
-        DB::transaction(function () use ($p, $d, $datos) {
-            $d->update(array_filter(['dias_trabajados' => $datos['dias_trabajados'] ?? null, 'horas_extra' => $datos['horas_extra'] ?? null], fn ($v) => $v !== null));
+        $error = DB::transaction(function () use ($p, $d, $datos) {
+            if (! in_array(PeriodoNomina::query()->lockForUpdate()->whereKey($p->id_periodo)->value('estado'), self::EDITABLES, true)) {
+                return 'El periodo ya está cerrado.';
+            }
+            // Lo que se ajusta a mano queda marcado: al reprocesar se respeta en vez de recalcularse.
+            $cambios = [];
+            if (isset($datos['dias_trabajados'])) {
+                $cambios += ['dias_trabajados' => $datos['dias_trabajados'], 'dias_manual' => true];
+            }
+            if (isset($datos['horas_extra'])) {
+                $cambios += ['horas_extra' => $datos['horas_extra'], 'horas_manual' => true];
+            }
+            $d->update($cambios);
             if (! empty($datos['id_concepto'])) {
                 $concepto = ConceptoNomina::query()->findOrFail($datos['id_concepto']);
                 DetalleNominaConcepto::create(['id_detalle' => $d->id_detalle, 'id_concepto' => $concepto->id_concepto, 'tipo' => $concepto->tipo,
@@ -170,7 +229,12 @@ class NominaController extends Controller
             }
             Nomina::recalcular($d->fresh(), $p);
             Nomina::totalesPeriodo($p);
+
+            return null;
         });
+        if ($error) {
+            return back()->withErrors(['periodo' => $error]);
+        }
 
         return back()->with('status', 'Ajuste aplicado a '.$d->empleado?->nombre_completo.'.');
     }
@@ -185,12 +249,20 @@ class NominaController extends Controller
         $automatico = ConceptoNomina::query()->whereKey($l->id_concepto)->whereIn('codigo', Nomina::AUTOMATICOS)->exists();
         abort_if($automatico, 403, 'Los conceptos automáticos se recalculan solos.');
 
-        DB::transaction(function () use ($p, $l) {
+        $error = DB::transaction(function () use ($p, $l) {
+            if (! in_array(PeriodoNomina::query()->lockForUpdate()->whereKey($p->id_periodo)->value('estado'), self::EDITABLES, true)) {
+                return 'El periodo ya está cerrado.';
+            }
             $d = DetalleNomina::query()->findOrFail($l->id_detalle);
             $l->delete();
             Nomina::recalcular($d, $p);
             Nomina::totalesPeriodo($p);
+
+            return null;
         });
+        if ($error) {
+            return back()->withErrors(['periodo' => $error]);
+        }
 
         return back()->with('status', 'Concepto quitado.');
     }
@@ -201,8 +273,27 @@ class NominaController extends Controller
             if (! $p->detalles()->exists()) {
                 return 'El periodo no tiene empleados calculados.';
             }
-            Nomina::aplicarPrestamos($p, 1);
+            // Se cierra lo mismo que se revisó: si algo cambió desde el último cálculo (coberturas,
+            // préstamos, ausencias, bajas…) se avisa y no se cierra. La excepción deshace el recálculo.
+            $antes = $p->detalles()->pluck('liquido_pagar', 'id_empleado')->map(fn ($v) => round((float) $v, 2))->all();
+            $this->calcularPeriodo($p);
+            $despues = $p->detalles()->pluck('liquido_pagar', 'id_empleado')->map(fn ($v) => round((float) $v, 2))->all();
+            ksort($antes);
+            ksort($despues);
+            if ($antes !== $despues) {
+                $nombres = Empleado::query()->whereIn('id_empleado', array_keys(array_diff_assoc($despues, $antes) + array_diff_assoc($antes, $despues)))
+                    ->get()->map(fn ($e) => $e->nombre_completo)->take(5)->implode(', ');
+                throw ValidationException::withMessages(['periodo' => "Hubo cambios desde el último cálculo ({$nombres}). Vuelve a procesar el periodo, revísalo y ciérralo."]);
+            }
+            $negativos = $p->detalles()->where('liquido_pagar', '<', 0)->with('empleado')->get();
+            if ($negativos->isNotEmpty()) {
+                throw ValidationException::withMessages(['periodo' => 'El líquido queda negativo para '.$negativos->map(fn ($d) => $d->empleado?->nombre_completo)->implode(', ').': ajusta sus descuentos antes de cerrar.']);
+            }
+            $corregidos = Nomina::aplicarPrestamos($p, 1);
             $p->detalles()->update(['estado_pago' => 'APROBADO']);
+            if ($corregidos) {
+                session()->flash('aviso', "A {$corregidos} empleado(s) se les bajó el descuento del préstamo: otro periodo ya había descontado parte del saldo.");
+            }
 
             return null;
         }, 'cerrado: se descontaron las cuotas de los préstamos.');
@@ -220,7 +311,7 @@ class NominaController extends Controller
 
     public function pagar(Request $request, int $periodo): RedirectResponse
     {
-        $fecha = $request->validate(['fecha_pago' => ['required', 'date']])['fecha_pago'];
+        $fecha = $request->validate(['fecha_pago' => ['required', 'date', 'before_or_equal:today']], ['fecha_pago.before_or_equal' => 'La fecha de pago no puede ser futura.'])['fecha_pago'];
 
         return $this->transicion($request, $periodo, 'CERRADO', 'PAGADO', function (PeriodoNomina $p) use ($fecha) {
             $p->update(['fecha_pago' => $fecha]);

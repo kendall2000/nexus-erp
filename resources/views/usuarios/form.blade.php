@@ -63,7 +63,7 @@
                             <div class="col-12 col-md-6">
                                 <label class="form-label" for="id_rol">Rol del sistema <span class="text-danger">*</span></label>
                                 <div class="form-icon-container">
-                                    <select class="form-select @error('id_rol') is-invalid @enderror" id="id_rol" name="id_rol" required>
+                                    <select data-choices="data-choices" data-options='{"removeItemButton":true,"placeholder":true}' class="form-select @error('id_rol') is-invalid @enderror" id="id_rol" name="id_rol" required>
                                         <option value="">Selecciona rol…</option>
                                         @foreach ($roles as $rol)
                                             <option value="{{ $rol->id_rol }}" @selected((int) old('id_rol', $idRol) === $rol->id_rol)>{{ $rol->nombre }}</option>
@@ -74,10 +74,10 @@
                             </div>
                             <div class="col-12 col-md-6">
                                 <label class="form-label" for="id_sucursal">Sucursal de adscripción</label>
-                                <select class="form-select @error('id_sucursal') is-invalid @enderror" id="id_sucursal" name="id_sucursal">
+                                <select data-choices="data-choices" data-options='{"removeItemButton":true,"placeholder":true}' class="form-select @error('id_sucursal') is-invalid @enderror" id="id_sucursal" name="id_sucursal">
                                     <option value="">Sin sucursal fija (Global)</option>
                                     @foreach ($sucursales as $s)
-                                        <option value="{{ $s->id_sucursal }}" @selected((int) old('id_sucursal', $usuario->id_sucursal) === $s->id_sucursal)>{{ $s->nombre }}</option>
+                                        <option value="{{ $s->id_sucursal }}" @selected((int) old('id_sucursal', $usuario->id_sucursal) === $s->id_sucursal)>{{ $s->etiqueta() }}</option>
                                     @endforeach
                                 </select>
                                 @error('id_sucursal')<div class="text-danger fs--2 mt-1">{{ $message }}</div>@enderror
@@ -85,6 +85,36 @@
                         </div>
                     </div>
                 </div>
+
+                {{-- Acceso a otras empresas: un rol por empresa (solo el administrador lo ve) --}}
+                @if (($otrasEmpresas ?? collect())->isNotEmpty())
+                    <div class="card border border-200 shadow-none mb-4">
+                        <div class="card-header border-bottom border-200 bg-body-emphasis py-3">
+                            <h5 class="mb-0 text-1000"><span class="fas fa-building text-primary me-2"></span>Acceso a otras empresas</h5>
+                            <p class="mb-0 fs--2 text-600">Con un rol en otra empresa, el usuario puede cambiarse a ella desde la barra superior y usa los permisos de ese rol.</p>
+                        </div>
+                        <div class="card-body">
+                            <div class="row g-3">
+                                @foreach ($otrasEmpresas as $otra)
+                                    @php $idOtra = $otra['empresa']->id_empresa; @endphp
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label" for="acceso_{{ $idOtra }}">{{ $otra['empresa']->nombre_comercial }}</label>
+                                        <select class="form-select @error('accesos.'.$idOtra) is-invalid @enderror" id="acceso_{{ $idOtra }}" name="accesos[{{ $idOtra }}]">
+                                            <option value="">Sin acceso</option>
+                                            @foreach ($otra['roles'] as $rolOtra)
+                                                <option value="{{ $rolOtra->id_rol }}" @selected((int) old('accesos.'.$idOtra, $otra['actual']) === $rolOtra->id_rol)>{{ $rolOtra->nombre }}</option>
+                                            @endforeach
+                                        </select>
+                                        @error('accesos.'.$idOtra)<div class="text-danger fs--2 mt-1">{{ $message }}</div>@enderror
+                                        @if ($otra['roles']->isEmpty())
+                                            <div class="fs--2 text-600 mt-1">Esta empresa todavía no tiene roles.</div>
+                                        @endif
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                    </div>
+                @endif
 
                 {{-- Tarjeta 2: Seguridad y Contraseñas --}}
                 <div class="card border border-200 shadow-none mb-4">
@@ -96,6 +126,17 @@
                     </div>
                     <div class="card-body">
                         <div class="row g-3 mb-3">
+                            @if ($usuario->exists && $usuario->id_usuario === auth()->id())
+                                <div class="col-12">
+                                    <label class="form-label" for="password_actual">Contraseña actual</label>
+                                    <div class="form-icon-container">
+                                        <input class="form-control form-icon-input @error('password_actual') is-invalid @enderror" id="password_actual" name="password_actual" type="password" autocomplete="current-password" placeholder="••••••••••••" />
+                                        <span class="fas fa-lock text-900 fs--1 form-icon"></span>
+                                    </div>
+                                    <div class="form-text fs--2 mt-1">Necesaria solo si cambias tu contraseña, tu usuario o tu correo.</div>
+                                    @error('password_actual')<div class="text-danger fs--2 mt-1">{{ $message }}</div>@enderror
+                                </div>
+                            @endif
                             <div class="col-12 col-md-6">
                                 <label class="form-label" for="password">{{ $usuario->exists ? 'Nueva contraseña (opcional)' : 'Contraseña de acceso *' }}</label>
                                 <div class="form-icon-container">

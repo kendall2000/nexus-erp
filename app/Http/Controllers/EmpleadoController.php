@@ -16,9 +16,11 @@ use App\Support\Archivos;
 use App\Support\ExportarCsv;
 use App\Support\Prestaciones;
 use App\Support\Referencias;
+use App\Support\Salarios;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -60,7 +62,7 @@ class EmpleadoController extends Controller
         $ids = $vigentes->pluck('id_empleado')->all();
 
         return view('empleados.index', [
-            'empleados' => $this->filtrados($request)->with(['cargo', 'departamento', 'contratoVigente'])->orderBy('primer_apellido')->orderBy('primer_nombre')->paginate(25)->withQueryString(),
+            'empleados' => $this->filtrados($request)->with(['cargo', 'departamento', 'contratoVigente', 'contratos', 'historialSalarial'])->orderBy('primer_apellido')->orderBy('primer_nombre')->paginate(25)->withQueryString(),
             'kpis' => [
                 'activos' => $vigentes->where('estado', 'ACTIVO')->count(),
                 'vigentes' => $vigentes->count(),
@@ -85,7 +87,7 @@ class EmpleadoController extends Controller
                 foreach ($empleados as $e) {
                     yield [$e->codigo_empleado, $e->nombre_completo, $e->tipo_doc_id.' '.$e->dpi_nit, $e->cargo?->nombre, $e->departamento?->nombre, $e->sucursal?->nombre,
                         $e->supervisor?->nombre_completo, $e->fecha_ingreso?->format('d/m/Y'), self::TIPOS_CONTRATO[$e->tipo_contrato] ?? $e->tipo_contrato,
-                        $e->contratoVigente?->salario_base, $e->contratoVigente?->moneda, $e->email_corporativo ?: $e->email_personal, $e->telefono_personal, self::ESTADOS[$e->estado][0] ?? $e->estado];
+                        $e->contratoVigente ? Salarios::hoy($e) : null, $e->contratoVigente?->moneda, $e->email_corporativo ?: $e->email_personal, $e->telefono_personal, self::ESTADOS[$e->estado][0] ?? $e->estado];
                 }
             })());
     }
@@ -103,7 +105,8 @@ class EmpleadoController extends Controller
             $visto[] = $jefe->id_empleado;
         }
         $cv = $e->contratoVigente;
-        $salario = $cv ? (float) $cv->salario_base : null;
+        // El que rige hoy: un aumento registrado con fecha futura todavía no cuenta (se muestra aparte).
+        $salario = $cv ? Salarios::hoy($e) : null;
         $rango = null;
         if ($salario !== null && $e->cargo && ($e->cargo->salario_min || $e->cargo->salario_max)) {
             $rango = [
@@ -117,13 +120,15 @@ class EmpleadoController extends Controller
             'e' => $e,
             'cadena' => $cadena,
             'rango' => $rango,
+            'salarioHoy' => $salario,
+            'proximoSalario' => $cv ? Salarios::proximoCambio($e) : null,
             'venceContrato' => $cv?->fecha_fin ? (int) round(today()->diffInDays($cv->fecha_fin, false)) : null,
             'vacaciones' => $e->estado !== 'BAJA' ? Prestaciones::saldoVacaciones($e) : null,
             'contratos' => $e->contratos()->orderByDesc('fecha_inicio')->get(),
             'historial' => $e->historialSalarial()->with('cargo')->orderByDesc('id_historial')->get(),
             'documentos' => $e->documentos()->orderBy('tipo_documento')->orderByDesc('id_doc')->get(),
             'tiposDocumento' => self::TIPOS_DOCUMENTO,
-            'contaboListo' => Archivos::disponible(),
+            'contaboListo' => Archivos::disponible(Archivos::DISCO_PRIVADO),
             'estados' => self::ESTADOS,
             'tipos' => self::TIPOS_CONTRATO,
             'jornadas' => self::JORNADAS,
@@ -201,9 +206,15 @@ class EmpleadoController extends Controller
         if ($e->estado !== 'BAJA') {
             return back()->withErrors(['empleado' => 'Solo se reactivan empleados de baja.']);
         }
-        $e->update(['estado' => 'ACTIVO', 'fecha_baja' => null, 'motivo_baja' => null, 'updated_by' => $this->idUsuario($request)]);
+        // Es una relación laboral nueva: su antigüedad (indemnización, vacaciones, aguinaldo y
+        // bono 14) cuenta desde el reingreso; lo de la relación anterior ya se liquidó.
+        $datos = $request->validate([
+            'fecha_reingreso' => ['required', 'date', 'after:'.$e->fecha_baja?->toDateString()],
+        ], ['fecha_reingreso.after' => 'El reingreso debe ser después de la baja ('.$e->fecha_baja?->format('d/m/Y').').']);
+        $anterior = $e->fecha_ingreso->format('d/m/Y').' a '.$e->fecha_baja?->format('d/m/Y');
+        $e->update(['estado' => 'ACTIVO', 'fecha_ingreso' => $datos['fecha_reingreso'], 'fecha_baja' => null, 'motivo_baja' => null, 'updated_by' => $this->idUsuario($request)]);
 
-        return back()->with('status', "{$e->nombre_completo} reactivado. Registra un contrato nuevo.");
+        return back()->with('status', "{$e->nombre_completo} reactivado con ingreso el ".Carbon::parse($datos['fecha_reingreso'])->format('d/m/Y')." (relación anterior: {$anterior}). Registra un contrato nuevo.");
     }
 
     /** Borrado lógico, solo si nunca participó en nómina, asistencia ni contratos de servicio. */
@@ -249,7 +260,11 @@ class EmpleadoController extends Controller
         ]);
 
         DB::transaction(function () use ($e, $datos, $request, $idEmpresa) {
+            Empleado::query()->whereKey($e->id_empleado)->lockForUpdate()->first(); // dos clics no crean dos contratos vigentes
             $anterior = $e->contratos()->where('estado', 'VIGENTE')->lockForUpdate()->first();
+            if ($anterior && $datos['fecha_inicio'] <= $anterior->fecha_inicio->toDateString()) {
+                throw ValidationException::withMessages(['fecha_inicio' => 'El contrato nuevo debe empezar después del vigente ('.$anterior->fecha_inicio->format('d/m/Y').').'])->errorBag('contrato');
+            }
             $anterior?->update(['estado' => 'RENOVADO', 'fecha_fin' => $anterior->fecha_fin ?? $datos['fecha_inicio']]);
             $datos['numero_contrato'] ??= $this->siguienteNumero($request, 'contrato');
             ContratoLaboral::create($datos + [
@@ -303,7 +318,7 @@ class EmpleadoController extends Controller
 
     // ── Documentos del expediente ────────────────────────────────────────
 
-    /** Sube un documento (DPI, contrato firmado, antecedentes…) a Contabo y lo deja en la ficha. */
+    /** Sube un documento (DPI, contrato firmado, antecedentes…) al disco privado de Contabo y lo deja en la ficha. */
     public function guardarDocumento(Request $request, int $empleado): RedirectResponse
     {
         $e = $this->deMiEmpresa($request)->findOrFail($empleado);
@@ -322,14 +337,22 @@ class EmpleadoController extends Controller
         $archivo = $request->file('archivo');
         $datos['nombre'] ??= mb_substr(pathinfo($archivo->getClientOriginalName(), PATHINFO_FILENAME), 0, 200) ?: self::TIPOS_DOCUMENTO[$datos['tipo_documento']];
         try {
-            $url = Archivos::subir($archivo, 'empleados/'.$e->id_empleado, 'archivo');
+            $ruta = Archivos::subirPrivado($archivo, 'expedientes/'.$e->id_empleado, 'archivo');
         } catch (ValidationException $ex) {
             throw $ex->errorBag('documento');
         }
         unset($datos['archivo']);
-        EmpleadoDocumento::create($datos + ['id_empleado' => $e->id_empleado, 'url_archivo' => $url, 'created_by' => $this->idUsuario($request)]);
+        EmpleadoDocumento::create($datos + ['id_empleado' => $e->id_empleado, 'url_archivo' => $ruta, 'created_by' => $this->idUsuario($request)]);
 
         return back()->with('status', "Documento «{$datos['nombre']}» guardado.");
+    }
+
+    /** Abre un documento del expediente: solo con permiso de ver empleados y de un empleado de su empresa. */
+    public function verDocumento(Request $request, int $empleado, int $documento): StreamedResponse|RedirectResponse
+    {
+        $d = $this->deMiEmpresa($request)->findOrFail($empleado)->documentos()->findOrFail($documento);
+
+        return Archivos::respuesta($d->url_archivo, $d->nombre);
     }
 
     public function eliminarDocumento(Request $request, int $empleado, int $documento): RedirectResponse
@@ -371,7 +394,7 @@ class EmpleadoController extends Controller
 
         return view('empleados.form', [
             'e' => $e,
-            'sucursales' => Sucursal::query()->where('id_empresa', $idEmpresa)->where('activo', true)->orderBy('nombre')->get(),
+            'sucursales' => Sucursal::paraSelect($idEmpresa),
             'departamentos' => DepartamentoOrg::query()->where('id_empresa', $idEmpresa)->where('activo', true)->orderBy('nombre')->get(),
             'cargos' => Cargo::query()->where('id_empresa', $idEmpresa)->where('activo', true)->orderBy('nombre')->get(),
             'supervisores' => $this->deMiEmpresa($request)->where('estado', '!=', 'BAJA')->when($e->exists, fn ($q) => $q->whereKeyNot($e->id_empleado))

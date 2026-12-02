@@ -3,6 +3,7 @@
 use App\Http\Controllers\BitacoraController;
 use App\Http\Controllers\ConfiguracionController;
 use App\Http\Controllers\CuentaSeguridadController;
+use App\Http\Controllers\EmpresaController;
 use App\Http\Controllers\GeografiaController;
 use App\Http\Controllers\ModuloController;
 use App\Http\Controllers\RolController;
@@ -19,15 +20,27 @@ Route::delete('cuenta/sesiones', [CuentaSeguridadController::class, 'cerrarSesio
 // ── Seguridad y accesos (solo administrador) ────────────────────
 Route::middleware('admin')->group(function () {
     Route::get('sistema/seguridad', [SeguridadController::class, 'index'])->name('seguridad.index');
-    Route::put('sistema/seguridad', [SeguridadController::class, 'guardar'])->name('seguridad.guardar');
+    Route::put('sistema/seguridad', [SeguridadController::class, 'guardar'])->middleware('admin:general')->name('seguridad.guardar');
     Route::put('sistema/seguridad/roles', [SeguridadController::class, 'roles'])->name('seguridad.roles');
-    Route::put('sistema/seguridad/contrasenas', [SeguridadController::class, 'contrasenas'])->name('seguridad.contrasenas');
+    Route::put('sistema/seguridad/contrasenas', [SeguridadController::class, 'contrasenas'])->middleware('admin:general')->name('seguridad.contrasenas');
     Route::post('sistema/seguridad/desbloquear', [SeguridadController::class, 'desbloquear'])->name('seguridad.desbloquear');
     Route::get('sistema/seguridad/exportar', [SeguridadController::class, 'exportar'])->name('seguridad.exportar');
 
-    // Configuración del sistema
-    Route::get('sistema/configuracion', [ConfiguracionController::class, 'edit'])->name('configuracion.edit');
-    Route::put('sistema/configuracion', [ConfiguracionController::class, 'update'])->name('configuracion.update');
+    // Configuración del sistema (la comparten todas las empresas: solo el administrador general)
+    Route::middleware('admin:general')->group(function () {
+        Route::get('sistema/configuracion', [ConfiguracionController::class, 'edit'])->name('configuracion.edit');
+        Route::put('sistema/configuracion', [ConfiguracionController::class, 'update'])->name('configuracion.update');
+    });
+
+    // Empresas del grupo (solo el administrador general): se crean con su casa matriz y catálogos copiados
+    Route::prefix('sistema/empresas')->middleware('admin:general')->name('empresas.')->controller(EmpresaController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('nueva', 'create')->name('create');
+        Route::post('/', 'store')->name('store');
+        Route::get('{empresa}/editar', 'edit')->whereNumber('empresa')->name('edit');
+        Route::put('{empresa}', 'update')->whereNumber('empresa')->name('update');
+        Route::patch('{empresa}/estado', 'estado')->whereNumber('empresa')->name('estado');
+    });
 
     // Sucursales
     Route::prefix('sistema/sucursales')->name('sucursales.')->controller(SucursalController::class)->group(function () {
@@ -41,7 +54,7 @@ Route::middleware('admin')->group(function () {
     });
 
     // Geografía (catálogo compartido): {tipo} = pais | division | municipio
-    Route::prefix('sistema/geografia')->name('geografia.')->controller(GeografiaController::class)
+    Route::prefix('sistema/geografia')->middleware('admin:general')->name('geografia.')->controller(GeografiaController::class)
         ->where(['tipo' => 'pais|division|municipio', 'id' => '[0-9]+'])->group(function () {
             Route::get('/', 'index')->name('index');
             Route::post('{tipo}', 'store')->name('store');
@@ -53,7 +66,7 @@ Route::middleware('admin')->group(function () {
 
     // Módulos (menú lateral y acciones de los permisos)
     Route::redirect('sistema/menu', '/sistema/modulos');
-    Route::prefix('sistema/modulos')->name('modulos.')->controller(ModuloController::class)->group(function () {
+    Route::prefix('sistema/modulos')->middleware('admin:general')->name('modulos.')->controller(ModuloController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('nuevo', 'create')->name('create');
         Route::post('/', 'store')->name('store');
@@ -93,7 +106,7 @@ Route::prefix('sistema/roles')->name('roles.')->controller(RolController::class)
 
 Route::prefix('sistema/bitacora')->name('bitacora.')->controller(BitacoraController::class)->group(function () {
     Route::get('/', 'index')->middleware('permiso:bitacora.ver')->name('index');
-    Route::get('rapido', 'rapido')->name('rapido');
+    Route::get('rapido', 'rapido')->middleware('permiso:bitacora.ver')->name('rapido');
     Route::get('exportar', 'exportar')->middleware('permiso:bitacora.exportar')->name('exportar');
     Route::get('{cambio}', 'show')->whereNumber('cambio')->middleware('permiso:bitacora.ver')->name('show');
 });
