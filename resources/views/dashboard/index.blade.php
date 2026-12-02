@@ -36,7 +36,9 @@
         </div>
 
         {{-- Cintas de Métricas Rápidas estilo Phoenix index.html --}}
-        <div class="row align-items-center g-4 mb-4 border-top border-bottom border-200 py-4 bg-white mx-n4 px-4 mx-lg-n6 px-lg-6">
+        <div class="card border border-200 shadow-none mb-4">
+            <div class="card-body py-4">
+                <div class="row align-items-center g-4">
             <div class="col-12 col-sm-6 col-md-4 col-xl-3">
                 <div class="d-flex align-items-center">
                     <span class="fa-stack" style="min-height: 48px;min-width: 48px;">
@@ -87,6 +89,8 @@
                         <h4 class="mb-0 text-1100">Activo</h4>
                         <p class="text-700 fs--1 mb-0 fw-semi-bold">Estado del sistema</p>
                     </div>
+                </div>
+            </div>
                 </div>
             </div>
         </div>
@@ -170,7 +174,7 @@
                             <div id="chart-stock-minimo" style="height: 280px; width: 100%;"></div>
                         @else
                             <div class="text-center py-5">
-                                <span class="fas fa-boxes-stacked fs-2 text-success mb-2 d-block"></span>
+                                <span class="fas fa-boxes-stacked fs-2 text-success mb-2 d-block mx-auto"></span>
                                 <h6 class="text-success fw-bold mb-1">Niveles de Stock Saludables</h6>
                                 <p class="text-600 fs--1 mb-0">Ningún producto activo se encuentra por debajo de su umbral mínimo de existencia.</p>
                             </div>
@@ -241,7 +245,7 @@
                                         @empty
                                             <tr>
                                                 <td colspan="4" class="text-center text-600 py-5">
-                                                    <span class="fas fa-file-invoice fs-2 text-300 d-block mb-2"></span>
+                                                    <span class="fas fa-file-invoice fs-2 text-300 d-block mx-auto mb-2"></span>
                                                     Sin facturas recientes registradas.
                                                 </td>
                                             </tr>
@@ -298,7 +302,7 @@
                                         @empty
                                             <tr>
                                                 <td colspan="4" class="text-center text-600 py-5">
-                                                    <span class="fas fa-headset fs-2 text-300 d-block mb-2"></span>
+                                                    <span class="fas fa-headset fs-2 text-300 d-block mx-auto mb-2"></span>
                                                     No hay tickets abiertos pendientes.
                                                 </td>
                                             </tr>

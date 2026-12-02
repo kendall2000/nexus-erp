@@ -90,7 +90,7 @@
             <div class="mb-4">
                 <form method="GET" action="{{ route('movimientos.index') }}" class="row g-3 align-items-center">
                     <div class="col-auto">
-                        <select class="form-select btn-phoenix-secondary px-4 flex-shrink-0" name="producto" onchange="this.form.submit()">
+                        <select class="form-select btn-phoenix-secondary flex-shrink-0" name="producto" onchange="this.form.submit()">
                             <option value="">Todos los productos</option>
                             @foreach ($productos as $p)
                                 <option value="{{ $p->id_producto }}" @selected((int) ($filtros['producto'] ?? 0) === $p->id_producto)>{{ $p->codigo }} — {{ $p->nombre }}</option>
@@ -98,7 +98,7 @@
                         </select>
                     </div>
                     <div class="col-auto">
-                        <select class="form-select btn-phoenix-secondary px-4 flex-shrink-0" name="bodega" onchange="this.form.submit()">
+                        <select class="form-select btn-phoenix-secondary flex-shrink-0" name="bodega" onchange="this.form.submit()">
                             <option value="">Todas las bodegas</option>
                             @foreach ($bodegas as $b)
                                 <option value="{{ $b->id_bodega }}" @selected((int) ($filtros['bodega'] ?? 0) === $b->id_bodega)>{{ $b->nombre }}</option>
@@ -106,7 +106,7 @@
                         </select>
                     </div>
                     <div class="col-auto">
-                        <select class="form-select btn-phoenix-secondary px-4 flex-shrink-0" name="tipo" onchange="this.form.submit()">
+                        <select class="form-select btn-phoenix-secondary flex-shrink-0" name="tipo" onchange="this.form.submit()">
                             <option value="">Todo tipo de movimiento</option>
                             @foreach ($tipos as $codigo => $nombre)
                                 <option value="{{ $codigo }}" @selected(($filtros['tipo'] ?? '') === $codigo)>{{ $nombre }}</option>
@@ -133,7 +133,7 @@
             </div>
 
             {{-- Tabla con estructura visual exacta de Phoenix --}}
-            <div class="mx-n4 px-4 mx-lg-n6 px-lg-6 bg-white border-top border-bottom border-200 position-relative top-1">
+            <div class="bg-white border border-200 rounded-3 px-4 position-relative top-1">
                 <div class="table-responsive scrollbar mx-n1 px-1">
                     <table class="table table-sm fs--1 mb-0 align-middle">
                         <thead>
@@ -215,7 +215,7 @@
                             @empty
                                 <tr>
                                     <td colspan="9" class="text-center text-700 py-5">
-                                        <span class="fas fa-boxes fs-2 text-300 d-block mb-2"></span>
+                                        <span class="fas fa-boxes fs-2 text-300 d-block mx-auto mb-2"></span>
                                         {{ array_filter($filtros) ? 'Ningún movimiento coincide con los filtros aplicados.' : 'Aún no hay movimientos de kardex registrados.' }}
                                     </td>
                                 </tr>

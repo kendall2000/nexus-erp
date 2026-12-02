@@ -56,7 +56,7 @@
                     <div class="col-auto scrollbar overflow-hidden-y flex-grow-1">
                         <div class="btn-group position-static" role="group">
                             <div class="btn-group position-static text-nowrap">
-                                <select class="form-select btn-phoenix-secondary px-4 flex-shrink-0" name="segmento" onchange="this.form.submit()">
+                                <select class="form-select btn-phoenix-secondary flex-shrink-0" name="segmento" onchange="this.form.submit()">
                                     <option value="">Todos los segmentos</option>
                                     @foreach ($segmentos as $codigo => $nombre)
                                         <option value="{{ $codigo }}" @selected(($filtros['segmento'] ?? '') === $codigo)>{{ $nombre }}</option>
@@ -64,7 +64,7 @@
                                 </select>
                             </div>
                             <div class="btn-group position-static text-nowrap">
-                                <select class="form-select btn-phoenix-secondary px-4 flex-shrink-0" name="categoria" onchange="this.form.submit()">
+                                <select class="form-select btn-phoenix-secondary flex-shrink-0" name="categoria" onchange="this.form.submit()">
                                     <option value="">Todas las categorías</option>
                                     @foreach ($categorias as $cat)
                                         <option value="{{ $cat }}" @selected(($filtros['categoria'] ?? '') === $cat)>Categoría {{ $cat }}</option>
@@ -72,7 +72,7 @@
                                 </select>
                             </div>
                             <div class="btn-group position-static text-nowrap">
-                                <select class="form-select btn-phoenix-secondary px-4 flex-shrink-0" name="estado" onchange="this.form.submit()">
+                                <select class="form-select btn-phoenix-secondary flex-shrink-0" name="estado" onchange="this.form.submit()">
                                     <option value="">Estado: Todos</option>
                                     <option value="activos" @selected(($filtros['estado'] ?? '') === 'activos')>Activos</option>
                                     <option value="inactivos" @selected(($filtros['estado'] ?? '') === 'inactivos')>Inactivos</option>
@@ -101,7 +101,7 @@
             </div>
 
             {{-- Tabla con estructura visual exacta de Phoenix customers.html --}}
-            <div class="mx-n4 px-4 mx-lg-n6 px-lg-6 bg-white border-top border-bottom border-200 position-relative top-1">
+            <div class="bg-white border border-200 rounded-3 px-4 position-relative top-1">
                 <div class="table-responsive scrollbar-overlay mx-n1 px-1">
                     <table class="table table-sm fs--1 mb-0 align-middle">
                         <thead>
@@ -220,7 +220,7 @@
                             @empty
                                 <tr>
                                     <td colspan="9" class="text-center text-700 py-5">
-                                        <span class="fas fa-users fs-2 text-300 d-block mb-2"></span>
+                                        <span class="fas fa-users fs-2 text-300 d-block mx-auto mb-2"></span>
                                         {{ array_filter($filtros) ? 'Ningún cliente coincide con los filtros aplicados.' : 'Aún no hay clientes registrados.' }}
                                     </td>
                                 </tr>

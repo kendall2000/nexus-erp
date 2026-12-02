@@ -224,7 +224,7 @@
                     <div class="card-body p-0">
                         @if ($facturas->isEmpty())
                             <div class="text-center py-5">
-                                <span class="fas fa-check-circle text-success fs-3 d-block mb-2"></span>
+                                <span class="fas fa-check-circle text-success fs-3 d-block mx-auto mb-2"></span>
                                 <p class="text-700 mb-0 fw-semi-bold">El cliente no tiene facturas pendientes. Cuenta al día.</p>
                             </div>
                         @else

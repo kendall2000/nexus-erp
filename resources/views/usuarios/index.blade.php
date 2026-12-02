@@ -104,7 +104,7 @@
             </div>
 
             {{-- Tabla con estructura visual exacta de Phoenix --}}
-            <div class="mx-n4 px-4 mx-lg-n6 px-lg-6 bg-white border-top border-bottom border-200 position-relative top-1">
+            <div class="bg-white border border-200 rounded-3 px-4 position-relative top-1">
                 <div class="table-responsive scrollbar mx-n1 px-1">
                     <table class="table table-sm fs--1 mb-0 align-middle">
                         <thead>
@@ -229,7 +229,7 @@
                             @empty
                                 <tr>
                                     <td colspan="10" class="text-center text-700 py-5">
-                                        <span class="fas fa-user-shield fs-2 text-300 d-block mb-2"></span>
+                                        <span class="fas fa-user-shield fs-2 text-300 d-block mx-auto mb-2"></span>
                                         {{ $buscar !== '' ? 'Ningún usuario coincide con la búsqueda.' : 'No hay usuarios registrados.' }}
                                     </td>
                                 </tr>

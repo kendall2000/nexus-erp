@@ -323,7 +323,7 @@
                             </div>
                         @empty
                             <div class="text-center py-4 text-muted">
-                                <i class="fas fa-comments fs-2 text-300 d-block mb-2"></i>
+                                <i class="fas fa-comments fs-2 text-300 d-block mx-auto mb-2"></i>
                                 <span class="fs--1">Aún no se han registrado bitácoras de llamada o reunión con este prospecto.</span>
                             </div>
                         @endforelse

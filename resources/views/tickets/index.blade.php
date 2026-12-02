@@ -91,7 +91,7 @@
                     <div class="col-auto scrollbar overflow-hidden-y flex-grow-1">
                         <div class="btn-group position-static" role="group">
                             <div class="btn-group position-static text-nowrap">
-                                <select class="form-select btn-phoenix-secondary px-4 flex-shrink-0" name="estado" onchange="this.form.submit()">
+                                <select class="form-select btn-phoenix-secondary flex-shrink-0" name="estado" onchange="this.form.submit()">
                                     <option value="">Abiertos</option>
                                     <option value="todos" @selected(($filtros['estado'] ?? '') === 'todos')>Todos los estados</option>
                                     @foreach ($estados as $codigo => [$nombre])
@@ -100,7 +100,7 @@
                                 </select>
                             </div>
                             <div class="btn-group position-static text-nowrap">
-                                <select class="form-select btn-phoenix-secondary px-4 flex-shrink-0" name="prioridad" onchange="this.form.submit()">
+                                <select class="form-select btn-phoenix-secondary flex-shrink-0" name="prioridad" onchange="this.form.submit()">
                                     <option value="">Toda prioridad</option>
                                     @foreach ($prioridades as $codigo => [$nombre])
                                         <option value="{{ $codigo }}" @selected(($filtros['prioridad'] ?? '') === $codigo)>{{ $nombre }}</option>
@@ -108,7 +108,7 @@
                                 </select>
                             </div>
                             <div class="btn-group position-static text-nowrap">
-                                <select class="form-select btn-phoenix-secondary px-4 flex-shrink-0" name="cliente" onchange="this.form.submit()">
+                                <select class="form-select btn-phoenix-secondary flex-shrink-0" name="cliente" onchange="this.form.submit()">
                                     <option value="">Todos los clientes</option>
                                     @foreach ($clientes as $c)
                                         <option value="{{ $c->id_cliente }}" @selected((int) ($filtros['cliente'] ?? 0) === $c->id_cliente)>{{ $c->razon_social }}</option>
@@ -116,7 +116,7 @@
                                 </select>
                             </div>
                             <div class="btn-group position-static text-nowrap">
-                                <select class="form-select btn-phoenix-secondary px-4 flex-shrink-0" name="asignado" onchange="this.form.submit()">
+                                <select class="form-select btn-phoenix-secondary flex-shrink-0" name="asignado" onchange="this.form.submit()">
                                     <option value="">Cualquier agente</option>
                                     <option value="ninguno" @selected(($filtros['asignado'] ?? '') === 'ninguno')>Sin asignar</option>
                                     @foreach ($agentes as $a)
@@ -147,7 +147,7 @@
             </div>
 
             {{-- Tabla con estructura visual exacta de Phoenix --}}
-            <div class="mx-n4 px-4 mx-lg-n6 px-lg-6 bg-white border-top border-bottom border-200 position-relative top-1">
+            <div class="bg-white border border-200 rounded-3 px-4 position-relative top-1">
                 <div class="table-responsive scrollbar mx-n1 px-1">
                     <table class="table table-sm fs--1 mb-0 align-middle">
                         <thead>
@@ -236,7 +236,7 @@
                             @empty
                                 <tr>
                                     <td colspan="9" class="text-center text-700 py-5">
-                                        <span class="fas fa-headset fs-2 text-300 d-block mb-2"></span>
+                                        <span class="fas fa-headset fs-2 text-300 d-block mx-auto mb-2"></span>
                                         {{ array_filter($filtros) ? 'Ningún ticket coincide con los filtros aplicados.' : 'No hay tickets abiertos pendientes.' }}
                                     </td>
                                 </tr>

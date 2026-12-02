@@ -89,7 +89,7 @@
             @empty
                 <tr>
                     <td colspan="7" class="text-center text-700 py-5">
-                        <span class="fas fa-history fs-2 text-300 d-block mb-2"></span>
+                        <span class="fas fa-history fs-2 text-300 d-block mx-auto mb-2"></span>
                         {{ array_filter($filtros) ? 'Ningún cambio coincide con los filtros.' : 'Todavía no hay cambios registrados.' }}
                     </td>
                 </tr>

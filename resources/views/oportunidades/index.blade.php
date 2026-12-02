@@ -102,7 +102,7 @@
                         <span class="text-800 fw-semi-bold fs--1"><span class="fas fa-filter text-primary me-2"></span>Filtrar por Vendedor:</span>
                     </div>
                     <div class="col-auto">
-                        <select class="form-select btn-phoenix-secondary px-4" name="responsable" onchange="this.form.submit()">
+                        <select class="form-select btn-phoenix-secondary" name="responsable" onchange="this.form.submit()">
                             <option value="">Todos los ejecutivos de cuenta</option>
                             @foreach ($vendedores as $v)
                                 <option value="{{ $v->id_empleado }}" @selected((int) ($filtros['responsable'] ?? 0) === $v->id_empleado)>{{ $v->nombre_completo }}</option>
@@ -194,7 +194,7 @@
                             @empty
                                 <div class="card bg-white border-dashed border-300">
                                     <div class="card-body p-4 text-center">
-                                        <span class="fas fa-handshake text-300 fs-1 d-block mb-2"></span>
+                                        <span class="fas fa-handshake text-300 fs-1 d-block mx-auto mb-2"></span>
                                         <p class="fs--2 text-500 mb-0">Sin oportunidades en esta etapa.</p>
                                     </div>
                                 </div>
