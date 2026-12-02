@@ -125,7 +125,7 @@
             @empty
                 <tr>
                     <td colspan="6" class="text-center text-700 py-5">
-                        <span class="fas fa-file-contract fs-2 text-300 d-block mb-2"></span>
+                        <span class="fas fa-file-contract fs-2 text-300 d-block mx-auto mb-2"></span>
                         {{ array_filter($filtros) ? 'Ningún contrato coincide con los filtros.' : 'Todavía no hay contratos.' }}
                     </td>
                 </tr>

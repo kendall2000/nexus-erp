@@ -63,7 +63,7 @@
                     <div class="scrollbar overflow-hidden-y">
                         <div class="btn-group position-static" role="group">
                             <div class="btn-group position-static text-nowrap">
-                                <select data-choices="data-choices" data-options='{"removeItemButton":true,"placeholder":true}' class="form-select btn-phoenix-secondary px-4 flex-shrink-0" name="categoria" onchange="this.form.submit()">
+                                <select data-choices="data-choices" data-options='{"removeItemButton":true,"placeholder":true}' class="form-select btn-phoenix-secondary flex-shrink-0" name="categoria" onchange="this.form.submit()">
                                     <option value="">Todas las categorías</option>
                                     @foreach ($categorias as $c)
                                         <option value="{{ $c->id_categoria }}" @selected((int) ($filtros['categoria'] ?? 0) === $c->id_categoria)>{{ $c->nombre }}</option>
@@ -71,7 +71,7 @@
                                 </select>
                             </div>
                             <div class="btn-group position-static text-nowrap">
-                                <select data-choices="data-choices" data-options='{"removeItemButton":true,"placeholder":true}' class="form-select btn-phoenix-secondary px-4 flex-shrink-0" name="estado" onchange="this.form.submit()">
+                                <select data-choices="data-choices" data-options='{"removeItemButton":true,"placeholder":true}' class="form-select btn-phoenix-secondary flex-shrink-0" name="estado" onchange="this.form.submit()">
                                     <option value="">Estado: Todos</option>
                                     <option value="activos" @selected(($filtros['estado'] ?? '') === 'activos')>Activos</option>
                                     <option value="inactivos" @selected(($filtros['estado'] ?? '') === 'inactivos')>Inactivos</option>
@@ -101,7 +101,7 @@
             </div>
 
             {{-- Tabla con estructura exacta de Phoenix apps/e-commerce/admin/products.html --}}
-            <div class="mx-n4 px-4 mx-lg-n6 px-lg-6 bg-white border-top border-bottom border-200 position-relative top-1">
+            <div class="bg-white border border-200 rounded-3 px-4 position-relative top-1">
                 <div class="table-responsive scrollbar mx-n1 px-1">
                     <table class="table fs--1 mb-0 align-middle">
                         <thead>
@@ -210,7 +210,7 @@
                             @empty
                                 <tr>
                                     <td colspan="10" class="text-center text-700 py-5">
-                                        <span class="fas fa-boxes-stacked fs-2 text-300 d-block mb-2"></span>
+                                        <span class="fas fa-boxes-stacked fs-2 text-300 d-block mx-auto mb-2"></span>
                                         {{ array_filter($filtros) ? 'Ningún producto coincide con los filtros aplicados.' : 'Aún no hay productos registrados.' }}
                                     </td>
                                 </tr>

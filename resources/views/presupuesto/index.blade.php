@@ -160,7 +160,7 @@
                     <input type="hidden" name="anio" value="{{ $anio }}" />
                     <div class="col-auto">
                         <div class="btn-group position-static">
-                            <select data-choices="data-choices" class="form-select btn-phoenix-secondary px-4" name="anio" onchange="this.form.submit()">
+                            <select data-choices="data-choices" class="form-select btn-phoenix-secondary" name="anio" onchange="this.form.submit()">
                                 @foreach ($anios as $a)
                                     <option value="{{ $a }}" @selected($a === $anio)>Año: {{ $a }}</option>
                                 @endforeach
@@ -170,7 +170,7 @@
                     <div class="col-auto scrollbar overflow-hidden-y flex-grow-1">
                         <div class="btn-group position-static" role="group">
                             <div class="btn-group position-static text-nowrap">
-                                <select data-choices="data-choices" data-options='{"removeItemButton":true,"placeholder":true}' class="form-select btn-phoenix-secondary px-4 flex-shrink-0" name="centro" onchange="this.form.submit()">
+                                <select data-choices="data-choices" data-options='{"removeItemButton":true,"placeholder":true}' class="form-select btn-phoenix-secondary flex-shrink-0" name="centro" onchange="this.form.submit()">
                                     <option value="">Todos los centros de costo</option>
                                     @foreach ($centros as $c)
                                         <option value="{{ $c->id_centro }}" @selected((int) ($filtros['centro'] ?? 0) === $c->id_centro)>{{ $c->etiqueta }}</option>
@@ -178,7 +178,7 @@
                                 </select>
                             </div>
                             <div class="btn-group position-static text-nowrap">
-                                <select data-choices="data-choices" data-options='{"removeItemButton":true,"placeholder":true}' class="form-select btn-phoenix-secondary px-4 flex-shrink-0" name="estado" onchange="this.form.submit()">
+                                <select data-choices="data-choices" data-options='{"removeItemButton":true,"placeholder":true}' class="form-select btn-phoenix-secondary flex-shrink-0" name="estado" onchange="this.form.submit()">
                                     <option value="">Todos los estados</option>
                                     @foreach ($estados as $codigo => [$nombre])
                                         <option value="{{ $codigo }}" @selected(($filtros['estado'] ?? '') === $codigo)>{{ $nombre }}</option>
@@ -196,7 +196,7 @@
             </div>
 
             {{-- Tabla con estructura visual exacta de Phoenix --}}
-            <div class="mx-n4 px-4 mx-lg-n6 px-lg-6 bg-white border-top border-bottom border-200 position-relative top-1">
+            <div class="bg-white border border-200 rounded-3 px-4 position-relative top-1">
                 <div class="table-responsive scrollbar mx-n1 px-1">
                     <table class="table table-sm fs--1 mb-0 align-middle">
                         <thead>
@@ -250,7 +250,7 @@
                             @empty
                                 <tr>
                                     <td colspan="7" class="text-center text-700 py-5">
-                                        <span class="fas fa-chart-pie fs-2 text-300 d-block mb-2"></span>
+                                        <span class="fas fa-chart-pie fs-2 text-300 d-block mx-auto mb-2"></span>
                                         {{ array_filter($filtros) ? 'Ninguna partida presupuestaria coincide con los filtros.' : "No hay presupuesto formulado para {$anio}." }}
                                     </td>
                                 </tr>
