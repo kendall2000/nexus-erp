@@ -1,0 +1,5 @@
+- [Plan de seguridad y auditoría](plan-seguridad-y-auditoria.md) — pasos 1 y 2 hechos; paso 3 subido; 1a (admin general) y documentos privados subidos a dev; ?v= subido; CSP fase 1 subida (fase 2 para después); auditoría nómina: tandas A, B y C subidas, D subidas (pendiente: puntos del contador); inventario: tanda E subida, falta decidir monedas; migración 000002 sin aplicar en local
+- [Preferencias de trabajo](preferencias-trabajo-nexus.md) — commits solo si los pide, no tocar sus archivos en curso, verificar en navegador
+- [Mejoras sin preguntar](mejoras-sin-preguntar.md) — avanzar sin pedir permiso a cada paso, pero sin commits
+- [PHP para pruebas](php-pruebas-lerd.md) — usar /usr/bin/php si el wrapper de lerd falla; la memoria vieja está bajo la ruta 57D9-29451
+- [Nexus en venta](nexus-en-venta.md) — sin cliente ni contador todavía; reglas legales pendientes quedan para el comprador

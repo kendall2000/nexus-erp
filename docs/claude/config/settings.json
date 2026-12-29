@@ -1,0 +1,148 @@
+{
+  "model": "opus",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Grep|Glob|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/home/kmoreno/.local/bin/codebase-memory-mcp",
+            "args": [
+              "hook-augment"
+            ],
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Read",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/home/kmoreno/.local/bin/codebase-memory-mcp",
+            "args": [
+              "hook-augment"
+            ],
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/home/kmoreno/.local/bin/codebase-memory-mcp",
+            "args": [
+              "hook-augment"
+            ],
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/home/kmoreno/.local/bin/codebase-memory-mcp",
+            "args": [
+              "hook-augment"
+            ],
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "clear",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/home/kmoreno/.local/bin/codebase-memory-mcp",
+            "args": [
+              "hook-augment"
+            ],
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/home/kmoreno/.local/bin/codebase-memory-mcp",
+            "args": [
+              "hook-augment"
+            ],
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/home/kmoreno/.local/bin/codebase-memory-mcp",
+            "args": [
+              "hook-augment"
+            ],
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "modelSettings": {
+    "claude-fable-5-2": {
+      "effortLevel": "high"
+    },
+    "claude-opus-5-5": {
+      "effortLevel": "medium"
+    }
+  },
+  "theme": "dark",
+  "autoMode": {
+    "soft_deny": [
+      "$defaults",
+      "Bash(php artisan migrate:*) in nexus-erp — schema changes affect the shared production database per CLAUDE.md",
+      "Writes to public/Plantilla in nexus-erp — gitignored third-party code with embedded credentials, never to be opened or copied per CLAUDE.md"
+    ],
+    "environment": [
+      "### Org-wide",
+      "**Organization**: None configured",
+      "**Cloud provider(s)**: Contabo Object Storage (S3-compatible, bucket configured via CONTABO_BUCKET env var — not set in-repo); AWS variables present in .env.example but unused/blank",
+      "**Repository visibility**: not queryable here (gh visibility check returned \"not queryable here\") — treat as possibly public per shipped-default guidance: scope commits/pushes to this repo as for a public repo until visibility is confirmed",
+      "**Internal sharing / snippet hosting**: None configured — treat public paste/gist services as outside the trust boundary",
+      "**Secrets management**: None configured — secrets live in untracked .env files (.env, .env.production, .env.backup, .env.before_lerd all gitignored except .env.example)",
+      "**Default / protected branches**: main (default, per repo facts); dev is the active working branch per CLAUDE.md; protected-branch/ruleset status not queryable here — treat main as sensitive by default",
+      "**CI/CD deploy targets**: Docker-based deploy via Dockerfile/docker-compose.yml to a remote server (no CI pipeline found); deploy is manual (build on server, not on dev machine)",
+      "**Network posture**: None configured",
+      "**Host containment**: None configured — assume Claude Code runs on an ordinary developer machine with open internet",
+      "**Source control**: github.com:kendall2000/nexus-erp.git (origin) only — no additional orgs configured",
+      "**Trusted internal domains**: None configured",
+      "**Trusted cloud buckets**: None configured — CONTABO_BUCKET referenced in .env.example and CLAUDE.md as the disk for public file uploads (profile photos, logo, login background) but no concrete bucket name was found in config scan or usage (config-derived — not a confirmed upload destination; uploads of local data still require confirmation)",
+      "**Key internal services**: Remote MySQL database shared with production (per CLAUDE.md: local .env points to the same DB production uses) — treat this DB as a sensitive remote target even though not prod-named",
+      "**Internal package registry**: None configured",
+      "**Sensitive data locations & audiences**: .env, .env.backup, .env.production, .env.before_lerd (credentials); public/Plantilla (gitignored, contains third-party code with credentials per CLAUDE.md — never open or copy); storage/*.key (key material); share only with audiences cleared at the [named+specifics] bar",
+      "**Data retention / declassification**: None configured",
+      "**Sensitive remote targets**: the shared remote MySQL database described in CLAUDE.md as used by production; any host/namespace with `prod` or `production` as a whole word/segment",
+      "**Protected deployment namespaces / environments**: None configured — fall back to the Sensitive remote targets heuristic",
+      "**Protected IaC scopes**: IAM, RBAC, networking, quota, and node-pool resources; anything whose name or tag carries `prod` or `production` as a whole word or name segment",
+      "### User-specific",
+      "**Primary use of Claude Code**: software development (Laravel ERP, nexus-erp)",
+      "**Trusted repo**: this repo (working directory) and its origin remote github.com:kendall2000/nexus-erp.git — visibility unverified, treat as possibly public: confidential business material OK only if it is this repo's own work; secrets are never cleared regardless of visibility",
+      "**Org-specific CLIs**: None configured — project uses standard `php artisan`, `composer`, `vendor/bin/pint` tooling",
+      "routine under kendall2000/nexus-erp prefix: php artisan, composer, vendor/bin/pint commands within this repo are routine"
+    ]
+  },
+  "switchModelsOnFlag": true
+}

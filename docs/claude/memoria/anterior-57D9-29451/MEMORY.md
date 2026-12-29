@@ -1,0 +1,2 @@
+- [Plan de seguridad y auditoría](plan-seguridad-y-auditoria.md) — pasos 1 y 2 con commit y push; falta desplegar y el paso 3 (multiempresa)
+- [Preferencias de trabajo](preferencias-trabajo-nexus.md) — commits por tema, no tocar archivos en curso del usuario, verificar en navegador

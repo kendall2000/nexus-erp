@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "codebase-memory-mcp": {
+      "command": "/home/kmoreno/.local/bin/codebase-memory-mcp",
+      "args": []
+    },
+    "rider": {
+      "url": "http://127.0.0.1:64482/stream",
+      "type": "http"
+    }
+  }
+}
