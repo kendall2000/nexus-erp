@@ -22,8 +22,16 @@ Respaldo hecho el 2026-12-29, antes de formatear la computadora de desarrollo. A
 |---|---|---|
 | `de130735-…` | 2026-12-01 | Cuando el proyecto estaba en el disco externo (`laragon/nexus-erp`): anonimizar datos (empresas, clientes y empleados inventados), error `usuario_rol` en la BD de la nube, exportar la BD a MySQL. |
 | `009dd831-…` | 2026-12-02 | Indexar el proyecto con codebase-memory-mcp. |
-| `1cc0bb4a-…` | 2026-12-29 | Commit y push del proyecto. **Donde nos quedamos.** |
-| `64d0b032-…` | 2026-12-29 | Esta sesión: el respaldo antes de formatear. |
+| `1cc0bb4a-…` | 2026-12-29 | Commit y push del proyecto. |
+| `64d0b032-…` | 2026-12-29 | El respaldo antes de formatear (el `.jsonl` no incluye los últimos mensajes; el `.md` sí). |
+| `ca949a51-…` | 2026-12-29 | Revisión final del respaldo (solo `.md`). **Donde nos quedamos.** |
+
+## Lo que no está en git
+
+Copiar a mano a un disco externo antes de formatear:
+
+- **`.env`**: contraseñas de la BD, `APP_KEY` y claves de Contabo.
+- **La BD local de lerd (`nexus_erp`)**, si tiene datos que conservar.
 
 ## Restaurar en la computadora nueva
 
